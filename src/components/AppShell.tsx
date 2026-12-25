@@ -1,0 +1,392 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  Fuel,
+  LayoutDashboard,
+  ListOrdered,
+  LogOut,
+  PieChart,
+  Plus,
+  RefreshCw,
+  ScanLine,
+  Zap,
+} from "lucide-react";
+import { useFinance } from "@/context/FinanceContext";
+import { formatMonthLabel, shiftMonthYear } from "@/lib/format";
+import { QuickAddModal } from "@/components/QuickAddModal";
+import { ReceiptScannerModal } from "@/components/ReceiptScannerModal";
+import type { CurrencyView } from "@/types/database";
+
+const PAGE_TITLES: Record<string, string> = {
+  "/": "Resumen",
+  "/movimientos": "Movimientos",
+  "/combustible": "Combustible",
+  "/servicios": "Servicios",
+  "/presupuestos": "Presupuestos",
+  "/cuentas": "Cuentas",
+};
+
+const NAV_ITEMS = [
+  { href: "/", label: "Resumen", icon: LayoutDashboard },
+  { href: "/movimientos", label: "Movimientos", icon: ListOrdered },
+  { href: "/combustible", label: "Combustible", icon: Fuel },
+  { href: "/servicios", label: "Servicios", icon: Zap },
+  { href: "/presupuestos", label: "Presupuestos", icon: PieChart },
+  { href: "/cuentas", label: "Cuentas", icon: CreditCard },
+];
+
+const CURRENCY_OPTIONS: { id: CurrencyView; label: string; short: string }[] = [
+  { id: "CONSOLIDATED_ARS", label: "Todo ARS", short: "ARS+" },
+  { id: "ARS", label: "Solo ARS", short: "ARS" },
+  { id: "USD", label: "Solo USD", short: "USD" },
+];
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const {
+    user,
+    loading,
+    refreshing,
+    selectedMonth,
+    setSelectedMonth,
+    currencyView,
+    setCurrencyView,
+    settings,
+    servicePayments,
+    openQuickAdd,
+    openReceiptScanner,
+    refreshAll,
+    signOut,
+  } = useFinance();
+
+  const pageTitle = PAGE_TITLES[pathname] ?? "ControlaTuti";
+
+  const pendingServicesCount = servicePayments.filter(
+    (p) => p.month_year === selectedMonth && p.status === "pending"
+  ).length;
+
+  const userName =
+    settings?.display_name ||
+    user?.user_metadata?.display_name ||
+    user?.email?.split("@")[0] ||
+    "Usuario";
+
+  const currentCurrencyIdx = CURRENCY_OPTIONS.findIndex(
+    (c) => c.id === currencyView
+  );
+  const currentCurrencyObj =
+    CURRENCY_OPTIONS[currentCurrencyIdx] ?? CURRENCY_OPTIONS[0];
+
+  function cycleCurrency() {
+    const next =
+      CURRENCY_OPTIONS[(currentCurrencyIdx + 1) % CURRENCY_OPTIONS.length];
+    setCurrencyView(next.id);
+  }
+
+  return (
+    <div className="min-h-screen flex bg-[var(--bg-canvas)] text-[var(--ink)]">
+      {/* ============================================================
+          SIDEBAR EDITORIAL FIJA (Desktop lg+)
+          ============================================================ */}
+      <aside
+        aria-label="Navegación principal"
+        className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 lg:left-0 bg-[var(--bg-rail)] border-r border-[var(--border-hairline)] z-30"
+      >
+        {/* Marca */}
+        <div className="px-5 pt-6 pb-5 border-b border-[var(--border-hairline)]">
+          <Link href="/" className="flex items-baseline justify-between group">
+            <span className="font-editorial text-[22px] font-medium tracking-[-0.02em] text-[var(--ink)]">
+              ControlaTuti
+            </span>
+            <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+              ARS/USD
+            </span>
+          </Link>
+        </div>
+
+        {/* Navegación principal */}
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-[14px] transition-colors ${
+                  active
+                    ? "bg-[var(--bg-surface)] text-[var(--accent-text)] font-semibold border border-[var(--border-hairline)]"
+                    : "text-[var(--ink-secondary)] font-medium hover:bg-[#E1E5DF] hover:text-[var(--ink)] border border-transparent"
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      active
+                        ? "text-[var(--accent)]"
+                        : "text-[var(--ink-muted)]"
+                    }`}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {item.href === "/servicios" && pendingServicesCount > 0 && (
+                  <span
+                    className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold tabular-nums bg-[var(--warning-soft)] text-[var(--warning)] border border-[var(--warning-border)]"
+                    title={`${pendingServicesCount} servicios pendientes`}
+                  >
+                    {pendingServicesCount}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Pie de barra lateral: cotización + usuario */}
+        <div className="p-3 border-t border-[var(--border-hairline)] space-y-2.5">
+          <div className="px-3 py-2 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex items-center justify-between text-xs">
+            <span className="text-[var(--ink-muted)]">Dólar ref.</span>
+            <Link
+              href="/cuentas"
+              className="font-mono font-medium text-[var(--ink)] hover:text-[var(--accent-text)] tabular-nums"
+            >
+              $ {(settings?.usd_to_ars_rate ?? 1200).toLocaleString("es-AR")}
+            </Link>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 px-2 py-1">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-semibold flex items-center justify-center uppercase shrink-0">
+                {userName.slice(0, 2)}
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[var(--ink)] truncate">
+                  {userName}
+                </p>
+                <p className="text-[11px] text-[var(--ink-muted)] truncate">
+                  {user?.email ?? ""}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={signOut}
+              title="Cerrar sesión"
+              aria-label="Cerrar sesión"
+              className="p-2 rounded-lg text-[var(--ink-muted)] hover:text-[var(--negative)] hover:bg-[var(--negative-soft)] transition-colors cursor-pointer shrink-0"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* ============================================================
+          COLUMNA DE CONTENIDO PRINCIPAL
+          ============================================================ */}
+      <div className="flex-1 lg:pl-60 min-w-0 flex flex-col">
+        {/* Cabecera móvil compacta (< lg) */}
+        <header className="lg:hidden sticky top-0 z-30 bg-[var(--bg-canvas)] border-b border-[var(--border-hairline)] px-4 h-14 flex items-center justify-between gap-2">
+          <Link
+            href="/"
+            className="font-editorial text-xl font-medium tracking-[-0.02em] text-[var(--ink)]"
+          >
+            ControlaTuti
+          </Link>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={cycleCurrency}
+              title="Cambiar vista de moneda"
+              className="ledger-btn-secondary h-9 px-2.5 rounded-lg font-mono text-xs cursor-pointer"
+            >
+              {currentCurrencyObj.short}
+            </button>
+            <button
+              type="button"
+              onClick={openReceiptScanner}
+              aria-label="Escanear ticket"
+              className="ledger-btn-secondary w-9 h-9 rounded-lg flex items-center justify-center cursor-pointer"
+            >
+              <ScanLine className="w-4 h-4 text-[var(--accent)]" />
+            </button>
+            <button
+              type="button"
+              onClick={signOut}
+              aria-label="Cerrar sesión"
+              className="ledger-btn-ghost w-9 h-9 rounded-lg flex items-center justify-center cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </header>
+
+        {/* Contenedor central limpio directo sobre papel */}
+        <main className="flex-1 w-full max-w-[1160px] mx-auto px-4 sm:px-8 pt-6 sm:pt-8 pb-24 lg:pb-12">
+          {/* Barra de encabezado operativo de página */}
+          <div className="flex flex-col gap-4 pb-6 mb-6 border-b border-[var(--border-hairline)]">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-4">
+                <h1 className="font-editorial text-3xl sm:text-[34px] font-medium tracking-[-0.025em] leading-none text-[var(--ink)]">
+                  {pageTitle}
+                </h1>
+
+                {/* Selector de mes integrado */}
+                <div className="inline-flex items-center rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-0.5">
+                  <button
+                    type="button"
+                    aria-label="Mes anterior"
+                    onClick={() =>
+                      setSelectedMonth(shiftMonthYear(selectedMonth, -1))
+                    }
+                    className="w-8 h-8 rounded-md flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="px-2.5 text-sm font-medium text-[var(--ink)] min-w-[132px] text-center select-none capitalize">
+                    {formatMonthLabel(selectedMonth)}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Mes siguiente"
+                    onClick={() =>
+                      setSelectedMonth(shiftMonthYear(selectedMonth, 1))
+                    }
+                    className="w-8 h-8 rounded-md flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Controles de moneda + acciones primarias */}
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Segmentado de moneda (desktop / tablet) */}
+                <div
+                  role="group"
+                  aria-label="Vista de moneda"
+                  className="hidden sm:inline-flex items-center rounded-lg bg-[var(--bg-rail)] border border-[var(--border-hairline)] p-0.5 text-xs font-medium"
+                >
+                  {CURRENCY_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setCurrencyView(opt.id)}
+                      aria-pressed={currencyView === opt.id}
+                      className={`px-2.5 py-1.5 rounded-md transition-colors cursor-pointer ${
+                        currencyView === opt.id
+                          ? "bg-[var(--bg-surface)] text-[var(--ink)] font-semibold border border-[var(--border-hairline)]"
+                          : "text-[var(--ink-secondary)] hover:text-[var(--ink)] border border-transparent"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={refreshAll}
+                  disabled={refreshing}
+                  title="Actualizar datos"
+                  aria-label="Actualizar datos"
+                  className="hidden sm:inline-flex ledger-btn-secondary w-9 h-9 rounded-lg items-center justify-center text-[var(--ink-secondary)] cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`}
+                  />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={openReceiptScanner}
+                  className="ledger-btn-secondary inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs sm:text-sm cursor-pointer"
+                >
+                  <ScanLine className="w-4 h-4 text-[var(--accent)]" />
+                  <span>Escanear ticket</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openQuickAdd({ type: "expense" })}
+                  className="ledger-btn-primary inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs sm:text-sm cursor-pointer"
+                >
+                  <Plus className="w-4 h-4 stroke-[2.2]" />
+                  <span>Nuevo gasto</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Contenido de la vista activa */}
+          <div className="relative">
+            {loading && (
+              <div className="mb-4 px-4 py-2.5 rounded-lg bg-[var(--bg-rail)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--ink-secondary)] flex items-center gap-2">
+                <span className="w-3.5 h-3.5 rounded-full border-2 border-[var(--accent)] border-t-transparent animate-spin" />
+                Actualizando movimientos del mes...
+              </div>
+            )}
+
+            <div className={loading ? "opacity-55 pointer-events-none" : ""}>
+              {children}
+            </div>
+          </div>
+        </main>
+      </div>
+
+      {/* ============================================================
+          NAVEGACION INFERIOR MOVIL (< lg) - SOLIDA Y NATIVA
+          ============================================================ */}
+      <nav
+        aria-label="Navegación móvil"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid grid-cols-6 h-15">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`relative flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors ${
+                  active
+                    ? "text-[var(--accent-text)] font-semibold"
+                    : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                }`}
+              >
+                <span className="relative">
+                  <Icon className="w-[18px] h-[18px]" />
+                  {item.href === "/servicios" &&
+                    pendingServicesCount > 0 &&
+                    !active && (
+                      <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-[var(--warning)]" />
+                    )}
+                </span>
+                <span className="truncate max-w-full px-0.5">
+                  {item.label === "Presupuestos" ? "Topes" : item.label}
+                </span>
+                {active && (
+                  <span className="absolute top-0 inset-x-3 h-[2px] bg-[var(--accent)]" />
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Modales globales */}
+      <QuickAddModal />
+      <ReceiptScannerModal />
+    </div>
+  );
+}

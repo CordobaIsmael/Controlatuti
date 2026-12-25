@@ -1,26 +1,222 @@
 @import "tailwindcss";
 
+/* ============================================================================
+   ControlaTuti | Papel & Tinta (Editorial Financiero Diurno)
+   Ver DESIGN.md para tokens, contraste WCAG AA+ y reglas anti-AI.
+   ============================================================================ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+
+  /* Papel mineral editorial y capas neutras */
+  --bg-canvas: #f5f6f4;
+  --bg-rail: #ebede9;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eff1ee;
+  --bg-hover: #e7eae5;
+
+  /* Filetes hairline (elevacion declarada una sola vez) */
+  --border-hairline: #dce0da;
+  --border-strong: #c5cbc3;
+
+  /* Tinta (contraste AA+ sobre #F6F4EF y #FFFFFF) */
+  --ink: #16181a;
+  --ink-secondary: #4b5259;
+  --ink-muted: #5d646c;
+
+  /* Acento unico: Verde pino editorial */
+  --accent: #16513e;
+  --accent-hover: #103e2f;
+  --accent-ink: #faf9f6;
+  --accent-soft: #e6f0ec;
+  --accent-border: #c3dbd1;
+  --accent-text: #144937;
+
+  /* Semanticos afinados a papel diurno */
+  --positive: #166534;
+  --positive-soft: #e8f4ec;
+  --positive-border: #c1e2cc;
+
+  --negative: #b42318;
+  --negative-soft: #fdecec;
+  --negative-border: #f5c6c4;
+
+  --warning: #9a5b06;
+  --warning-soft: #fef5e4;
+  --warning-border: #f0d7a8;
+
+  /* Curva de movimiento de interfaz */
+  --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--bg-canvas);
+  --color-foreground: var(--ink);
+  --font-sans: var(--font-sans-ui), system-ui, -apple-system, sans-serif;
+  --font-editorial: var(--font-editorial-serif), Georgia, serif;
+  --font-mono: var(--font-mono-data), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--bg-canvas);
+  color: var(--ink);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  caret-color: var(--accent);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* Foco visible accesible en todos los elementos interactivos */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Tipografia editorial para titulares y cifra principal */
+.font-editorial {
+  font-family: var(--font-editorial);
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Superficie primaria de hoja contable (solo borde 1px, sin sombra) */
+.ledger-panel {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+}
+
+/* Superficie destacada en papel teñido suave */
+.ledger-panel-tinted {
+  background-color: var(--bg-rail);
+  border: 1px solid var(--border-hairline);
+}
+
+/* Boton primario: acento pino editorial */
+.ledger-btn-primary {
+  background-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  transition: background-color 160ms var(--ease-ui),
+    transform 120ms var(--ease-ui);
+}
+
+.ledger-btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+.ledger-btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Boton secundario: papel blanco con borde hairline */
+.ledger-btn-secondary {
+  background-color: var(--bg-surface);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  font-weight: 500;
+  transition: background-color 160ms var(--ease-ui),
+    border-color 160ms var(--ease-ui), transform 120ms var(--ease-ui);
+}
+
+.ledger-btn-secondary:hover:not(:disabled) {
+  background-color: var(--bg-subtle);
+  border-color: var(--ink-muted);
+}
+
+.ledger-btn-secondary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Boton fantasma sobre canvas o panel */
+.ledger-btn-ghost {
+  color: var(--ink-secondary);
+  font-weight: 500;
+  transition: background-color 150ms var(--ease-ui), color 150ms var(--ease-ui);
+}
+
+.ledger-btn-ghost:hover:not(:disabled) {
+  background-color: var(--bg-hover);
+  color: var(--ink);
+}
+
+/* Controles de formulario consistentes */
+.ledger-input {
+  background-color: var(--bg-surface);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  transition: border-color 150ms var(--ease-ui),
+    box-shadow 150ms var(--ease-ui), background-color 150ms var(--ease-ui);
+}
+
+.ledger-input::placeholder {
+  color: var(--ink-muted);
+}
+
+.ledger-input:hover:not(:focus):not(:disabled) {
+  border-color: var(--ink-muted);
+}
+
+.ledger-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Modales con elevacion real con offset vertical */
+.ledger-modal {
+  background-color: var(--bg-surface);
+  color: var(--ink);
+  border: 1px solid var(--border-hairline);
+  box-shadow: 0 24px 48px -16px rgba(22, 24, 26, 0.22);
+}
+
+select option {
+  background-color: #ffffff;
+  color: #16181a;
+}
+
+/* Enlaces con subrayado afinado */
+.ledger-link {
+  color: var(--accent-text);
+  text-decoration-line: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--accent-border);
+  transition: text-decoration-color 150ms var(--ease-ui);
+}
+
+.ledger-link:hover {
+  text-decoration-color: var(--accent);
+}
+
+/* Respeta preferencia de movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

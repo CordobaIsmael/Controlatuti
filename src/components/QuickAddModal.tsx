@@ -7,13 +7,16 @@ import {
   CreditCard,
   Fuel,
   Loader2,
+  MessageSquare,
   ScanLine,
+  SlidersHorizontal,
   Trash2,
   X,
 } from "lucide-react";
 import { useFinance } from "@/context/FinanceContext";
 import { FUEL_TYPES, getCategoryIcon } from "@/lib/icons";
 import { formatCurrency } from "@/lib/format";
+import { ExpenseChatPanel } from "@/components/ExpenseChatPanel";
 import type {
   Currency,
   QuickAddPreset,
@@ -156,6 +159,9 @@ function QuickAddModalForm({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [entryMode, setEntryMode] = useState<"chat" | "manual">(() =>
+    editingTransaction || prefill ? "manual" : "chat"
+  );
 
   const filteredCategories = useMemo(
     () => categories.filter((c) => c.type === type),
@@ -357,23 +363,58 @@ function QuickAddModalForm({
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#16181a]/45 p-0 sm:p-4">
       <div className="ledger-modal w-full sm:max-w-xl rounded-t-xl sm:rounded-xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Cabecera */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-hairline)]">
-          <h2 className="text-base font-semibold text-[var(--ink)]">
-            {editingTransaction
-              ? "Editar movimiento"
-              : quickAddPreset?.title || "Nuevo movimiento"}
-          </h2>
+        <div className="flex items-center justify-between gap-3 px-6 py-3.5 border-b border-[var(--border-hairline)]">
+          <div className="flex items-center gap-3 min-w-0">
+            <h2 className="text-base font-semibold text-[var(--ink)] truncate">
+              {editingTransaction
+                ? "Editar movimiento"
+                : quickAddPreset?.title || "Nuevo movimiento"}
+            </h2>
+
+            {!editingTransaction && (
+              <div className="inline-flex p-0.5 bg-[var(--bg-rail)] border border-[var(--border-hairline)] rounded-lg shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setEntryMode("chat")}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    entryMode === "chat"
+                      ? "bg-[var(--bg-surface)] text-[var(--accent-text)] border border-[var(--border-hairline)]"
+                      : "text-[var(--ink-secondary)] hover:text-[var(--ink)] border border-transparent"
+                  }`}
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  Chat IA
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEntryMode("manual")}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    entryMode === "manual"
+                      ? "bg-[var(--bg-surface)] text-[var(--ink)] border border-[var(--border-hairline)]"
+                      : "text-[var(--ink-secondary)] hover:text-[var(--ink)] border border-transparent"
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  Manual
+                </button>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             aria-label="Cerrar"
             onClick={closeQuickAdd}
-            className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Cuerpo */}
+        {/* Cuerpo: Chat IA o Formulario Manual */}
+        {entryMode === "chat" && !editingTransaction ? (
+          <ExpenseChatPanel quickAddPreset={quickAddPreset} />
+        ) : (
         <form
           onSubmit={handleSubmit}
           className="flex-1 overflow-y-auto px-6 py-5 space-y-5"
@@ -797,6 +838,7 @@ function QuickAddModalForm({
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { generateText, Output, type ModelMessage } from "ai";
+import { generateText, Output, type LanguageModel, type ModelMessage } from "ai";
 import { google } from "@ai-sdk/google";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -7,18 +7,6 @@ import {
   type ChatExpenseResponse,
 } from "@/lib/chat-expense-schema";
 import { getTodayISO } from "@/lib/format";
-
-const DEFAULT_GATEWAY_MODELS = [
-  "google/gemini-3.5-flash",
-  "google/gemini-3.6-flash",
-  "google/gemini-2.5-flash",
-];
-
-const DEFAULT_GOOGLE_MODELS = [
-  "gemini-3.5-flash",
-  "gemini-3.6-flash",
-  "gemini-2.5-flash",
-];
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set([
@@ -36,21 +24,85 @@ interface HistoryTurn {
   content: string;
 }
 
-function resolveModels() {
-  if (process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN) {
-    const primary = process.env.AI_GATEWAY_MODEL;
-    const ids = primary
-      ? [primary, ...DEFAULT_GATEWAY_MODELS.filter((m) => m !== primary)]
-      : DEFAULT_GATEWAY_MODELS;
-    return ids.map((id) => ({ id, model: id }));
+interface ModelCandidate {
+  id: string;
+  model: LanguageModel;
+  providerOptions?: {
+    google: {
+      thinkingConfig:
+        | { thinkingLevel: "minimal" | "low" }
+        | { thinkingBudget: number };
+    };
+  };
+}
+
+function resolveModels(hasAttachment: boolean): ModelCandidate[] {
+  // Prefer explicit user-configured Gemini API key first (avoids VERCEL_OIDC_TOKEN hijacking it)
+  if (process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+    const custom = process.env.GOOGLE_GEMINI_MODEL;
+    const defaults: ModelCandidate[] = hasAttachment
+      ? [
+          {
+            id: "gemini-2.5-flash",
+            model: google("gemini-2.5-flash"),
+            providerOptions: {
+              google: { thinkingConfig: { thinkingBudget: 0 } },
+            },
+          },
+          {
+            id: "gemini-3.5-flash-lite",
+            model: google("gemini-3.5-flash-lite"),
+            providerOptions: {
+              google: { thinkingConfig: { thinkingLevel: "minimal" } },
+            },
+          },
+          {
+            id: "gemini-3.1-flash-lite",
+            model: google("gemini-3.1-flash-lite"),
+          },
+        ]
+      : [
+          {
+            id: "gemini-3.5-flash-lite",
+            model: google("gemini-3.5-flash-lite"),
+            providerOptions: {
+              google: { thinkingConfig: { thinkingLevel: "minimal" } },
+            },
+          },
+          {
+            id: "gemini-2.5-flash",
+            model: google("gemini-2.5-flash"),
+            providerOptions: {
+              google: { thinkingConfig: { thinkingBudget: 0 } },
+            },
+          },
+          {
+            id: "gemini-3.1-flash-lite",
+            model: google("gemini-3.1-flash-lite"),
+          },
+        ];
+
+    if (custom) {
+      return [
+        { id: custom, model: google(custom) },
+        ...defaults.filter((d) => d.id !== custom),
+      ];
+    }
+    return defaults;
   }
 
-  if (process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
-    const primary = process.env.GOOGLE_GEMINI_MODEL;
-    const ids = primary
-      ? [primary, ...DEFAULT_GOOGLE_MODELS.filter((m) => m !== primary)]
-      : DEFAULT_GOOGLE_MODELS;
-    return ids.map((id) => ({ id, model: google(id) }));
+  // Fallback to Vercel AI Gateway when configured
+  if (process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN) {
+    const primary = process.env.AI_GATEWAY_MODEL;
+    const ids = [
+      "google/gemini-3.5-flash-lite",
+      "google/gemini-2.5-flash",
+      "google/gemini-3.1-flash-lite",
+    ];
+    const ordered = primary
+      ? [primary, ...ids.filter((m) => m !== primary)]
+      : ids;
+    return ordered.map((id) => ({ id, model: id }));
   }
 
   return [];
@@ -82,18 +134,6 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Tenés que iniciar sesión para usar el chat." },
         { status: 401 }
-      );
-    }
-
-    const candidates = resolveModels();
-    if (candidates.length === 0) {
-      return NextResponse.json(
-        {
-          code: "AI_NOT_CONFIGURED",
-          error:
-            "Falta configurar una clave de IA en el servidor (GOOGLE_GENERATIVE_AI_API_KEY o AI_GATEWAY_API_KEY).",
-        },
-        { status: 503 }
       );
     }
 
@@ -175,6 +215,18 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Escribí un mensaje o adjuntá un comprobante." },
         { status: 400 }
+      );
+    }
+
+    const candidates = resolveModels(Boolean(fileBytes));
+    if (candidates.length === 0) {
+      return NextResponse.json(
+        {
+          code: "AI_NOT_CONFIGURED",
+          error:
+            "Falta configurar una clave de IA en el servidor (GOOGLE_GENERATIVE_AI_API_KEY o AI_GATEWAY_API_KEY).",
+        },
+        { status: 503 }
       );
     }
 
@@ -282,7 +334,11 @@ ${accountsList || "(ninguna)"}
       try {
         const res = await generateText({
           model: candidate.model,
-          maxRetries: 1,
+          maxRetries: 0,
+          abortSignal: AbortSignal.timeout(12000),
+          ...(candidate.providerOptions
+            ? { providerOptions: candidate.providerOptions }
+            : {}),
           instructions,
           output: Output.object({
             schema: chatExpenseResponseSchema,

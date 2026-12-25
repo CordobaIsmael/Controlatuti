@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { generateText, Output } from "ai";
+import { generateText, Output, type LanguageModel } from "ai";
 import { google } from "@ai-sdk/google";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -21,35 +21,63 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 const RATE_LIMIT_PER_MIN = 12;
 const RATE_LIMIT_PER_DAY = 60;
 
-const DEFAULT_GATEWAY_MODELS = [
-  "google/gemini-3.5-flash",
-  "google/gemini-3.6-flash",
-  "google/gemini-2.5-flash",
-];
+interface ScanModelCandidate {
+  id: string;
+  model: LanguageModel;
+  providerOptions?: {
+    google: {
+      thinkingConfig:
+        | { thinkingLevel: "minimal" | "low" }
+        | { thinkingBudget: number };
+    };
+  };
+}
 
-const DEFAULT_GOOGLE_MODELS = [
-  "gemini-3.5-flash",
-  "gemini-3.6-flash",
-  "gemini-2.5-flash",
-];
-
-function resolveModels() {
-  // Prefer Vercel AI Gateway when OIDC or AI_GATEWAY_API_KEY is available
-  if (process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN) {
-    const primary = process.env.AI_GATEWAY_MODEL;
-    const ids = primary
-      ? [primary, ...DEFAULT_GATEWAY_MODELS.filter((m) => m !== primary)]
-      : DEFAULT_GATEWAY_MODELS;
-    return ids.map((id) => ({ id, model: id }));
-  }
-
-  // Fallback to direct Google Generative AI key for local development
+function resolveModels(): ScanModelCandidate[] {
+  // Prefer explicit user-configured Gemini API key first (avoids VERCEL_OIDC_TOKEN hijacking it)
   if (process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
     const primary = process.env.GOOGLE_GEMINI_MODEL;
-    const ids = primary
-      ? [primary, ...DEFAULT_GOOGLE_MODELS.filter((m) => m !== primary)]
-      : DEFAULT_GOOGLE_MODELS;
-    return ids.map((id) => ({ id, model: google(id) }));
+    const defaults: ScanModelCandidate[] = [
+      {
+        id: "gemini-2.5-flash",
+        model: google("gemini-2.5-flash"),
+        providerOptions: {
+          google: { thinkingConfig: { thinkingBudget: 0 } },
+        },
+      },
+      {
+        id: "gemini-3.5-flash-lite",
+        model: google("gemini-3.5-flash-lite"),
+        providerOptions: {
+          google: { thinkingConfig: { thinkingLevel: "minimal" } },
+        },
+      },
+      {
+        id: "gemini-3.1-flash-lite",
+        model: google("gemini-3.1-flash-lite"),
+      },
+    ];
+    if (primary) {
+      return [
+        { id: primary, model: google(primary) },
+        ...defaults.filter((m) => m.id !== primary),
+      ];
+    }
+    return defaults;
+  }
+
+  // Fallback to Vercel AI Gateway
+  if (process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN) {
+    const primary = process.env.AI_GATEWAY_MODEL;
+    const ids = [
+      "google/gemini-2.5-flash",
+      "google/gemini-3.5-flash-lite",
+      "google/gemini-3.1-flash-lite",
+    ];
+    const ordered = primary
+      ? [primary, ...ids.filter((m) => m !== primary)]
+      : ids;
+    return ordered.map((id) => ({ id, model: id }));
   }
 
   return [];
@@ -267,7 +295,11 @@ ${JSON.stringify({
       try {
         const res = await generateText({
           model: candidate.model,
-          maxRetries: 1,
+          maxRetries: 0,
+          abortSignal: AbortSignal.timeout(15000),
+          ...(candidate.providerOptions
+            ? { providerOptions: candidate.providerOptions }
+            : {}),
           instructions,
           output: Output.object({
             schema: receiptExtractionSchema,

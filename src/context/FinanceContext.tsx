@@ -113,6 +113,10 @@ interface FinanceContextValue {
   receiptScannerOpen: boolean;
   openReceiptScanner: () => void;
   closeReceiptScanner: () => void;
+  familyQuickOpen: boolean;
+  openFamilyQuick: (initialTab?: "ticket" | "list") => void;
+  closeFamilyQuick: () => void;
+  familyQuickInitialTab: "ticket" | "list";
   // Data operations
   refreshAll: () => Promise<void>;
   addTransaction: (input: AddTransactionInput) => Promise<string | null>;
@@ -189,6 +193,7 @@ interface FinanceContextValue {
   ) => Promise<void>;
   toggleShoppingItem: (id: string) => Promise<void>;
   deleteShoppingItem: (id: string) => Promise<void>;
+  removeShoppingItems: (ids: string[]) => Promise<void>;
   clearCheckedShoppingItems: (
     storeFilter?: string | null,
     familyId?: string | null
@@ -253,6 +258,10 @@ export function FinanceProvider({
   const [editingTransaction, setEditingTransaction] =
     useState<Transaction | null>(null);
   const [receiptScannerOpen, setReceiptScannerOpen] = useState(false);
+  const [familyQuickOpen, setFamilyQuickOpen] = useState(false);
+  const [familyQuickInitialTab, setFamilyQuickInitialTab] = useState<
+    "ticket" | "list"
+  >("list");
 
   const fetchAllData = useCallback(
     async (isInitial = false) => {
@@ -1278,6 +1287,24 @@ export function FinanceProvider({
     [user, supabase, shoppingItems]
   );
 
+  const removeShoppingItems = useCallback(
+    async (ids: string[]) => {
+      if (!user || ids.length === 0) return;
+      const idSet = new Set(ids);
+      const snapshot = shoppingItems;
+      setShoppingItems((prev) => prev.filter((item) => !idSet.has(item.id)));
+      const { error } = await supabase
+        .from("shopping_items")
+        .delete()
+        .in("id", ids);
+      if (error) {
+        setShoppingItems(snapshot);
+        throw error;
+      }
+    },
+    [user, supabase, shoppingItems]
+  );
+
   const clearCheckedShoppingItems = useCallback(
     async (storeFilter?: string | null, familyId?: string | null) => {
       if (!user) return;
@@ -1472,6 +1499,19 @@ export function FinanceProvider({
       receiptScannerOpen,
       openReceiptScanner,
       closeReceiptScanner,
+      familyQuickOpen,
+      familyQuickInitialTab,
+      openFamilyQuick: (tab?: "ticket" | "list") => {
+        startTransition(() => {
+          setFamilyQuickInitialTab(tab ?? "list");
+          setFamilyQuickOpen(true);
+        });
+      },
+      closeFamilyQuick: () => {
+        startTransition(() => {
+          setFamilyQuickOpen(false);
+        });
+      },
       refreshAll: () => fetchAllData(false),
       addTransaction,
       updateTransaction,
@@ -1491,6 +1531,7 @@ export function FinanceProvider({
       updateShoppingItem,
       toggleShoppingItem,
       deleteShoppingItem,
+      removeShoppingItems,
       clearCheckedShoppingItems,
       createFamily,
       joinFamilyByCode,
@@ -1531,6 +1572,8 @@ export function FinanceProvider({
       receiptScannerOpen,
       openReceiptScanner,
       closeReceiptScanner,
+      familyQuickOpen,
+      familyQuickInitialTab,
       fetchAllData,
       addTransaction,
       updateTransaction,
@@ -1550,6 +1593,7 @@ export function FinanceProvider({
       updateShoppingItem,
       toggleShoppingItem,
       deleteShoppingItem,
+      removeShoppingItems,
       clearCheckedShoppingItems,
       createFamily,
       joinFamilyByCode,

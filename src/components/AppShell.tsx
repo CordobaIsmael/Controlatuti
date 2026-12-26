@@ -23,6 +23,7 @@ import { useFinance } from "@/context/FinanceContext";
 import { formatMonthLabel, shiftMonthYear } from "@/lib/format";
 import { QuickAddModal } from "@/components/QuickAddModal";
 import { ReceiptScannerModal } from "@/components/ReceiptScannerModal";
+import { FamilyExpenseModal } from "@/components/FamilyExpenseModal";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import type { CurrencyView } from "@/types/database";
 
@@ -69,6 +70,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     planState,
     openQuickAdd,
     openReceiptScanner,
+    openFamilyQuick,
     refreshAll,
     signOut,
   } = useFinance();
@@ -379,6 +381,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Plus className="w-4 h-4 stroke-[2.2]" />
                   <span>Nuevo gasto</span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => openFamilyQuick("list")}
+                  title="Lista de compras familiar o subir ticket del súper"
+                  className="ledger-btn-positive inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs sm:text-sm cursor-pointer"
+                >
+                  <Plus className="w-4 h-4 stroke-[2.2]" />
+                  <span>G. Familiar</span>
+                </button>
               </div>
             </div>
           </div>
@@ -465,6 +477,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Modales globales */}
       <QuickAddModal />
       <ReceiptScannerModal />
+      <FamilyExpenseModal />
     </div>
   );
 }

@@ -377,24 +377,25 @@ export function LandingExperience() {
       {/* ====================================================================
           CABECERA MOVIL / TABLET (< xl): compacta y editorial, sin clutter
           ==================================================================== */}
-      <header className="xl:hidden sticky top-0 z-40 bg-[var(--bg-canvas)] border-b border-[var(--border-hairline)] px-4 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <header className="xl:hidden sticky top-0 z-40 bg-[var(--bg-canvas)]/95 backdrop-blur-md border-b border-[var(--border-hairline)] px-3.5 sm:px-5 h-14 flex items-center justify-between gap-2">
         <a
           href="#portada"
-          className="font-editorial text-xl font-medium tracking-[-0.02em] text-[var(--ink)] shrink-0"
+          className="font-editorial text-lg sm:text-xl font-medium tracking-[-0.02em] text-[var(--ink)] shrink-0"
         >
           ControlaTuti
         </a>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <ThemeToggle />
           <Link
             href="/login"
-            className="text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)] whitespace-nowrap"
+            className="ledger-btn-secondary px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg text-xs whitespace-nowrap"
           >
-            Ingresar
+            <span className="hidden sm:inline">Iniciar sesión</span>
+            <span className="sm:hidden">Ingresar</span>
           </Link>
           <Link
             href="/login?mode=signup"
-            className="ledger-btn-primary px-3 py-2 rounded-lg text-xs whitespace-nowrap"
+            className="ledger-btn-primary px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg text-xs whitespace-nowrap"
           >
             <span className="hidden sm:inline">Crear mi cuenta</span>
             <span className="sm:hidden">Crear cuenta</span>
@@ -530,6 +531,48 @@ export function LandingExperience() {
             CONTENIDO PRINCIPAL POR CAPITULOS
             ==================================================================== */}
         <main className="min-w-0">
+          {/* Barra superior fija en escritorio (xl+): navegación rápida + acceso */}
+          <header className="hidden xl:block sticky top-0 z-30 bg-[var(--bg-canvas)]/90 backdrop-blur-md border-b border-[var(--border-hairline)]">
+            <div className="max-w-[1060px] mx-auto px-10 h-16 flex items-center justify-between gap-4">
+              <nav
+                aria-label="Accesos rápidos de portada"
+                className="flex items-center gap-5 text-xs font-medium"
+              >
+                {CHAPTERS.slice(1).map((ch, i) => {
+                  const isActive = activeChapter === i + 1;
+                  return (
+                    <a
+                      key={ch.id}
+                      href={`#${ch.id}`}
+                      className={`transition-colors whitespace-nowrap ${
+                        isActive
+                          ? "text-[var(--accent-text)] font-semibold"
+                          : "text-[var(--ink-secondary)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {ch.label}
+                    </a>
+                  );
+                })}
+              </nav>
+
+              <div className="flex items-center gap-2.5 shrink-0">
+                <Link
+                  href="/login"
+                  className="ledger-btn-secondary px-4 py-2 rounded-lg text-xs whitespace-nowrap"
+                >
+                  Iniciar sesión
+                </Link>
+                <Link
+                  href="/login?mode=signup"
+                  className="ledger-btn-primary px-4 py-2 rounded-lg text-xs whitespace-nowrap"
+                >
+                  Crear mi cuenta
+                </Link>
+              </div>
+            </div>
+          </header>
+
           {/* ================================================================
               PORTADA: PROFUNDIDAD REAL EN 3 PLANOS DE PAPEL Y TIPOGRAFIA
               ================================================================ */}

@@ -90,7 +90,7 @@ export function ThemeToggle({
       onClick={cycleMode}
       title={tooltip}
       aria-label={tooltip}
-      className="ledger-btn-secondary inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-lg text-xs cursor-pointer shrink-0"
+      className="ledger-btn-secondary inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 w-8 sm:w-auto sm:px-2.5 rounded-lg text-xs cursor-pointer shrink-0"
     >
       {mode === "auto" ? (
         <SunMoon className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" />
@@ -99,7 +99,7 @@ export function ThemeToggle({
       ) : (
         <Moon className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" />
       )}
-      <span>{label}</span>
+      <span className="hidden sm:inline">{label}</span>
     </button>
   );
 }

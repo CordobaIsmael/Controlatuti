@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
+  Crown,
   Fuel,
   LayoutDashboard,
   ListOrdered,
@@ -33,6 +34,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/compras": "Compras",
   "/presupuestos": "Presupuestos",
   "/cuentas": "Cuentas",
+  "/plan": "Mi plan",
 };
 
 const NAV_ITEMS = [
@@ -64,6 +66,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     settings,
     servicePayments,
     shoppingItems,
+    planState,
     openQuickAdd,
     openReceiptScanner,
     refreshAll,
@@ -165,9 +168,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        {/* Pie de barra lateral: apariencia + cotización + usuario */}
+        {/* Pie de barra lateral: apariencia + plan + cotización + usuario */}
         <div className="p-3 border-t border-[var(--border-hairline)] space-y-2.5">
           <ThemeToggle variant="segmented" />
+
+          <Link
+            href="/plan"
+            className={`px-3 py-2 rounded-lg border flex items-center justify-between text-xs transition-colors ${
+              pathname === "/plan"
+                ? "bg-[var(--bg-surface)] border-[var(--accent-border)] text-[var(--accent-text)] font-semibold"
+                : planState.isPro
+                ? "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--ink)] hover:border-[var(--accent-border)]"
+                : "bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent-text)] font-medium hover:opacity-90"
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <Crown className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+              <span className="truncate">{planState.statusLabel}</span>
+            </span>
+            <span className="font-mono text-[11px] shrink-0 ml-1">
+              {planState.isPro ? "Ver" : "Pro"}
+            </span>
+          </Link>
 
           <div className="px-3 py-2 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex items-center justify-between text-xs">
             <span className="text-[var(--ink-muted)]">Dólar ref.</span>

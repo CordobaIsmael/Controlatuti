@@ -8,7 +8,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: ["/landing", "/login"],
+        allow: ["/landing", "/login", "/terminos", "/privacidad"],
         disallow: [
           "/api/",
           "/auth/",
@@ -18,6 +18,7 @@ export default function robots(): MetadataRoute.Robots {
           "/compras",
           "/presupuestos",
           "/cuentas",
+          "/plan",
         ],
       },
     ],

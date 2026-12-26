@@ -1449,6 +1449,118 @@ export function LandingExperience() {
           </section>
 
           {/* ================================================================
+              CAPITULO VI: PLANES (GRATIS vs PRO $5.500/MES · 7 DIAS GRATIS)
+              ================================================================ */}
+          <section
+            id="planes"
+            className="border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+          >
+            <div className="max-w-[1060px] mx-auto px-5 sm:px-10 py-16 lg:py-24 space-y-10">
+              <div className="max-w-[58ch] space-y-3">
+                <p className="font-mono text-xs text-[var(--ink-muted)]">
+                  Capítulo VI · Precios claros en pesos
+                </p>
+                <h2 className="font-editorial text-3xl sm:text-4xl font-medium leading-[1.12] tracking-[-0.025em] text-[var(--ink)]">
+                  Empezá gratis y probá el plan completo por 7 días.
+                </h2>
+                <p className="text-sm sm:text-[15px] text-[var(--ink-secondary)] leading-relaxed">
+                  Sin cargos sorpresa en dólares. Si decidís sumar IA ilimitada
+                  y modo familia para tu casa, pagás en pesos por Mercado Pago y
+                  cancelás en un clic cuando quieras.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+                {/* Plan Gratis */}
+                <div className="ledger-panel rounded-xl p-6 sm:p-8 flex flex-col justify-between space-y-6">
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                        Plan Gratis
+                      </span>
+                      <span className="text-xs text-[var(--ink-muted)]">
+                        Sin tarjeta
+                      </span>
+                    </div>
+                    <div className="flex items-baseline gap-1.5 pb-4 border-b border-[var(--border-hairline)]">
+                      <span className="font-editorial text-4xl font-medium tabular-nums text-[var(--ink)]">
+                        $ 0
+                      </span>
+                      <span className="text-xs text-[var(--ink-muted)]">
+                        / para siempre
+                      </span>
+                    </div>
+                    <ul className="space-y-2.5 text-sm text-[var(--ink-secondary)]">
+                      {[
+                        "Movimientos ilimitados en ARS, USD y cuotas",
+                        "Hasta 3 cuentas y 3 presupuestos activos",
+                        "Combustible con L/100 km y servicios personales",
+                        "Lista de compras personal por comercio",
+                        "5 escaneos de tickets / chat IA por mes",
+                      ].map((item) => (
+                        <li key={item} className="flex items-start gap-2.5">
+                          <Check className="w-4 h-4 text-[var(--ink-muted)] shrink-0 mt-0.5" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <Link
+                    href="/login?mode=signup"
+                    className="ledger-btn-secondary inline-flex items-center justify-center h-10 px-5 rounded-lg text-sm"
+                  >
+                    Crear cuenta gratis
+                  </Link>
+                </div>
+
+                {/* Plan Pro */}
+                <div className="ledger-panel rounded-xl p-6 sm:p-8 border-[var(--accent)] flex flex-col justify-between space-y-6">
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs uppercase tracking-[0.08em] text-[var(--accent-text)] font-semibold">
+                        ControlaTuti Pro
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-border)]">
+                        7 días gratis
+                      </span>
+                    </div>
+                    <div className="flex items-baseline gap-2 pb-4 border-b border-[var(--border-hairline)]">
+                      <span className="font-editorial text-4xl font-medium tabular-nums text-[var(--ink)]">
+                        $ 5.500
+                      </span>
+                      <span className="text-xs text-[var(--ink-muted)]">
+                        ARS / mes · Mercado Pago
+                      </span>
+                    </div>
+                    <ul className="space-y-2.5 text-sm text-[var(--ink)]">
+                      {[
+                        "Cuentas, tarjetas y presupuestos ilimitados",
+                        "Escaneo de tickets y chat IA sin límite diario",
+                        "Familias / Casa compartida en tiempo real (paga 1 por hogar)",
+                        "Servicios compartidos del hogar y alertas por correo",
+                        "Cancelás en 1 clic sin permanencia",
+                      ].map((item) => (
+                        <li key={item} className="flex items-start gap-2.5">
+                          <Check className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <Link
+                    href="/login?mode=signup"
+                    className="ledger-btn-primary inline-flex items-center justify-center h-10 px-5 rounded-lg text-sm"
+                  >
+                    Empezar 7 días gratis
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* ================================================================
               CIERRE COLOFON EDITORIAL (Corte firme sobre verde pino)
               ================================================================ */}
           <footer className="bg-[var(--footer-bg)] text-[#F5F6F4]">
@@ -1480,6 +1592,14 @@ export function LandingExperience() {
                 >
                   Ya tengo cuenta, ingresar
                 </Link>
+                <div className="flex items-center gap-4 pt-2 text-xs text-[#C7DDD4]">
+                  <Link href="/terminos" className="hover:text-white underline-offset-4 hover:underline">
+                    Términos
+                  </Link>
+                  <Link href="/privacidad" className="hover:text-white underline-offset-4 hover:underline">
+                    Privacidad
+                  </Link>
+                </div>
               </div>
             </div>
           </footer>

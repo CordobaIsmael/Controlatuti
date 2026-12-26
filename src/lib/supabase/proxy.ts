@@ -41,6 +41,7 @@ export async function updateSession(request: NextRequest) {
     "/compras",
     "/presupuestos",
     "/cuentas",
+    "/plan",
   ];
   const isProtectedAppRoute =
     pathname === "/" ||

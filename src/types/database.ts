@@ -118,6 +118,28 @@ export interface Budget {
 
 export type ShoppingPriority = "urgent" | "normal" | "low";
 export type FamilyRole = "owner" | "member";
+export type SubscriptionPlan = "free" | "pro";
+export type SubscriptionStatus =
+  | "free"
+  | "trialing"
+  | "active"
+  | "past_due"
+  | "canceled"
+  | "lifetime";
+
+export interface Subscription {
+  user_id: string;
+  plan: SubscriptionPlan;
+  status: SubscriptionStatus;
+  trial_started_at: string | null;
+  trial_ends_at: string | null;
+  current_period_end: string | null;
+  mp_preapproval_id: string | null;
+  mp_payer_email: string | null;
+  monthly_price_ars: number;
+  created_at: string;
+  updated_at: string;
+}
 
 export interface FamilyMember {
   id: string;

@@ -173,6 +173,30 @@ export async function POST(request: Request) {
       );
     }
 
+    // Monthly plan quota (Gratis: 5/mes · Pro: 150/mes)
+    const monthYear = getTodayISO().slice(0, 7);
+    const { data: quotaData, error: quotaError } = await supabase.rpc(
+      "consume_ai_monthly_quota",
+      { p_month_year: monthYear }
+    );
+    const quota = quotaData as {
+      allowed?: boolean;
+      used?: number;
+      limit?: number;
+      is_pro?: boolean;
+    } | null;
+    if (!quotaError && quota && quota.allowed === false) {
+      return NextResponse.json(
+        {
+          code: "PLAN_LIMIT_REACHED",
+          error: quota.is_pro
+            ? "Alcanzaste el tope mensual de uso justo de IA. Se renueva el próximo mes."
+            : `Usaste tus ${quota.limit ?? 5} análisis con IA gratis de este mes. Pasate a ControlaTuti Pro (7 días gratis) en Mi plan para continuar.`,
+        },
+        { status: 402 }
+      );
+    }
+
     const candidates = resolveModels();
     if (candidates.length === 0) {
       return NextResponse.json(

@@ -227,4 +227,5 @@ export const CHAPTERS = [
   { id: "servicios", roman: "III", label: "Servicios" },
   { id: "prueba", roman: "IV", label: "Libro interactivo" },
   { id: "comprobantes", roman: "V", label: "Comprobantes" },
+  { id: "planes", roman: "VI", label: "Planes" },
 ] as const;

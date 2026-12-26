@@ -28,10 +28,12 @@ import type {
   ServicePayment,
   ShoppingItem,
   ShoppingPriority,
+  Subscription,
   Transaction,
   TransactionType,
   UserSettings,
 } from "@/types/database";
+import { resolvePlanState, type ResolvedPlanState } from "@/lib/plans";
 import {
   addMonthsToDate,
   buildDueDate,
@@ -98,6 +100,9 @@ interface FinanceContextValue {
   budgets: Budget[];
   families: Family[];
   shoppingItems: ShoppingItem[];
+  subscription: Subscription | null;
+  planState: ResolvedPlanState;
+  aiUsageThisMonth: number;
   // Quick-add & Receipt Scanner modal state
   quickAddOpen: boolean;
   quickAddPreset: QuickAddPreset | null;
@@ -194,6 +199,7 @@ interface FinanceContextValue {
   regenerateFamilyInviteCode: (familyId: string) => Promise<string>;
   removeFamilyMember: (familyId: string, targetUserId: string) => Promise<void>;
   leaveFamily: (familyId: string) => Promise<void>;
+  startProTrial: () => Promise<Subscription>;
   updateSettings: (patch: Partial<UserSettings>) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -237,6 +243,8 @@ export function FinanceProvider({
   >([]);
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
   const [shoppingItems, setShoppingItems] = useState<ShoppingItem[]>([]);
+  const [subscription, setSubscription] = useState<Subscription | null>(null);
+  const [aiUsageThisMonth, setAiUsageThisMonth] = useState<number>(0);
 
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddPreset, setQuickAddPreset] = useState<QuickAddPreset | null>(
@@ -278,6 +286,8 @@ export function FinanceProvider({
           familiesRes,
           familyMembersRes,
           shoppingRes,
+          subscriptionRes,
+          aiUsageRes,
         ] = await Promise.all([
           supabase
             .from("user_settings")
@@ -333,6 +343,17 @@ export function FinanceProvider({
             .select("*")
             .order("is_checked", { ascending: true })
             .order("created_at", { ascending: false }),
+          supabase
+            .from("subscriptions")
+            .select("*")
+            .eq("user_id", authUser.id)
+            .maybeSingle(),
+          supabase
+            .from("ai_usage_monthly")
+            .select("requests_count")
+            .eq("user_id", authUser.id)
+            .eq("month_year", todayISO.slice(0, 7))
+            .maybeSingle(),
         ]);
 
         if (settingsRes.data) {
@@ -414,12 +435,14 @@ export function FinanceProvider({
             }))
           );
         }
+        setSubscription((subscriptionRes.data as Subscription | null) ?? null);
+        setAiUsageThisMonth(Number(aiUsageRes.data?.requests_count ?? 0));
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [supabase]
+    [supabase, todayISO]
   );
 
   useEffect(() => {
@@ -1377,6 +1400,22 @@ export function FinanceProvider({
     [supabase, fetchAllData]
   );
 
+  const startProTrial = useCallback(async (): Promise<Subscription> => {
+    const { data, error } = await supabase.rpc("start_pro_trial");
+    if (error) throw new Error(error.message);
+    const created = data as Subscription;
+    setSubscription(created);
+    return created;
+  }, [supabase]);
+
+  const planState = useMemo(() => {
+    const referenceMs = Date.parse(`${todayISO}T12:00:00Z`);
+    return resolvePlanState(
+      subscription,
+      Number.isFinite(referenceMs) ? referenceMs : 0
+    );
+  }, [subscription, todayISO]);
+
   const updateSettings = useCallback(
     async (patch: Partial<UserSettings>) => {
       if (!user) return;
@@ -1421,6 +1460,9 @@ export function FinanceProvider({
       budgets: hydratedBudgets,
       families,
       shoppingItems,
+      subscription,
+      planState,
+      aiUsageThisMonth,
       quickAddOpen,
       quickAddPreset,
       editingTransaction,
@@ -1456,6 +1498,7 @@ export function FinanceProvider({
       regenerateFamilyInviteCode,
       removeFamilyMember,
       leaveFamily,
+      startProTrial,
       updateSettings,
       signOut,
     }),
@@ -1476,6 +1519,9 @@ export function FinanceProvider({
       hydratedBudgets,
       families,
       shoppingItems,
+      subscription,
+      planState,
+      aiUsageThisMonth,
       quickAddOpen,
       quickAddPreset,
       editingTransaction,
@@ -1511,6 +1557,7 @@ export function FinanceProvider({
       regenerateFamilyInviteCode,
       removeFamilyMember,
       leaveFamily,
+      startProTrial,
       updateSettings,
       signOut,
     ]

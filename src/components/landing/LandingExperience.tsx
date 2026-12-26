@@ -1328,9 +1328,10 @@ export function LandingExperience() {
               <ViewTransition
                 key={activeSpecimenId}
                 name="landing-specimen"
-                share="vt-crossfade"
                 enter="vt-crossfade"
-                default="none"
+                exit="vt-crossfade"
+                share="vt-crossfade"
+                update="vt-crossfade"
               >
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch crossfade-enter">
                 {/* Espécimen de recibo original */}

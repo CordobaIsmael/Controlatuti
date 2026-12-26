@@ -54,7 +54,8 @@ export function ReceiptScannerModal() {
       name="receipt-scanner-modal"
       enter="vt-modal"
       exit="vt-modal"
-      default="none"
+      share="vt-modal"
+      update="vt-modal"
     >
       <ReceiptScannerBody
         closeReceiptScanner={closeReceiptScanner}
@@ -343,7 +344,7 @@ function ReceiptScannerBody({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#16181a]/45 p-0 sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#16181a]/45 p-0 sm:p-4 modal-crossfade-enter">
       <div className="ledger-modal w-full sm:max-w-xl rounded-t-xl sm:rounded-xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Cabecera */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-hairline)]">

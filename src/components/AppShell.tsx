@@ -240,11 +240,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <ViewTransition
                   key={pathname}
                   name="page-title"
-                  share="vt-crossfade"
                   enter="vt-crossfade"
-                  default="none"
+                  exit="vt-crossfade"
+                  share="vt-crossfade"
+                  update="vt-crossfade"
                 >
-                  <h1 className="font-editorial text-3xl sm:text-[34px] font-medium tracking-[-0.025em] leading-none text-[var(--ink)]">
+                  <h1 className="font-editorial text-3xl sm:text-[34px] font-medium tracking-[-0.025em] leading-none text-[var(--ink)] crossfade-enter">
                     {pageTitle}
                   </h1>
                 </ViewTransition>
@@ -354,9 +355,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <ViewTransition
               key={`${pathname}-${selectedMonth}-${currencyView}`}
               name="page-content"
-              share="vt-crossfade"
               enter="vt-crossfade"
-              default="none"
+              exit="vt-crossfade"
+              share="vt-crossfade"
+              update="vt-crossfade"
             >
               <div
                 className={

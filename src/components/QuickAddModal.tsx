@@ -38,7 +38,8 @@ export function QuickAddModal() {
       name="quick-add-modal"
       enter="vt-modal"
       exit="vt-modal"
-      default="none"
+      share="vt-modal"
+      update="vt-modal"
     >
       <QuickAddModalForm
         key={formKey}
@@ -367,7 +368,7 @@ function QuickAddModalForm({
       : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#16181a]/45 p-0 sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#16181a]/45 p-0 sm:p-4 modal-crossfade-enter">
       <div className="ledger-modal w-full sm:max-w-xl rounded-t-xl sm:rounded-xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Cabecera */}
         <div className="flex items-center justify-between gap-3 px-6 py-3.5 border-b border-[var(--border-hairline)]">
@@ -422,16 +423,19 @@ function QuickAddModalForm({
         <ViewTransition
           key={editingTransaction ? "edit" : entryMode}
           name="quick-add-body"
-          share="vt-crossfade"
           enter="vt-crossfade"
-          default="none"
+          exit="vt-crossfade"
+          share="vt-crossfade"
+          update="vt-crossfade"
         >
           {entryMode === "chat" && !editingTransaction ? (
-            <ExpenseChatPanel quickAddPreset={quickAddPreset} />
+            <div className="flex-1 flex flex-col min-h-0 crossfade-enter">
+              <ExpenseChatPanel quickAddPreset={quickAddPreset} />
+            </div>
           ) : (
             <form
               onSubmit={handleSubmit}
-              className="flex-1 overflow-y-auto px-6 py-5 space-y-5"
+              className="flex-1 overflow-y-auto px-6 py-5 space-y-5 crossfade-enter"
             >
           {!editingTransaction && !prefill && (
             <button

@@ -1,8 +1,19 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { FinanceProvider } from "@/context/FinanceContext";
 import { AppShell } from "@/components/AppShell";
 import { getCurrentMonthYear, getTodayISO } from "@/lib/format";
+
+export const metadata: Metadata = {
+  title: "Resumen",
+  description:
+    "Balance neto mensual, evolución de ingresos y gastos, servicios pendientes y topes de presupuesto en pesos y dólares.",
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 async function DynamicAppShell({ children }: { children: React.ReactNode }) {
   await connection();

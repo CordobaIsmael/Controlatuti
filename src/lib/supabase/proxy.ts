@@ -34,11 +34,20 @@ export async function updateSession(request: NextRequest) {
   const hasSession = Boolean(data?.claims);
 
   const pathname = request.nextUrl.pathname;
-  const isPublicLanding = pathname === "/landing";
-  const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/auth");
-  const isApiRoute = pathname.startsWith("/api/");
+  const PROTECTED_PREFIXES = [
+    "/movimientos",
+    "/combustible",
+    "/servicios",
+    "/presupuestos",
+    "/cuentas",
+  ];
+  const isProtectedAppRoute =
+    pathname === "/" ||
+    PROTECTED_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+    );
 
-  if (!hasSession && !isPublicLanding && !isAuthPage && !isApiRoute) {
+  if (!hasSession && isProtectedAppRoute) {
     const url = request.nextUrl.clone();
     url.pathname = pathname === "/" ? "/landing" : "/login";
     return NextResponse.redirect(url);

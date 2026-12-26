@@ -29,13 +29,26 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL || "https://controlatuti.vercel.app"
   ),
-  title: "ControlaTuti | Finanzas personales",
+  applicationName: "ControlaTuti",
+  title: {
+    default: "ControlaTuti | Control de gastos personales en ARS y USD",
+    template: "%s | ControlaTuti",
+  },
   description:
-    "Seguimiento diario de gastos, combustible, servicios mensuales, cuotas de tarjeta y presupuestos en pesos y dólares.",
+    "Controlá tus gastos diarios, cargas de combustible con L/100 km, servicios mensuales, cuotas de tarjeta y presupuestos en pesos y dólares.",
+  keywords: [
+    "control de gastos",
+    "finanzas personales",
+    "gastos en pesos y dólares",
+    "control de combustible",
+    "presupuesto mensual",
+    "servicios recurrentes",
+    "ControlaTuti",
+  ],
   openGraph: {
-    title: "ControlaTuti | Finanzas personales",
+    title: "ControlaTuti | Control de gastos personales en ARS y USD",
     description:
-      "Gastos diarios, combustible, servicios mensuales, cuotas de tarjeta y presupuestos en pesos y dólares en un solo libro.",
+      "Gastos diarios, combustible con rendimiento, servicios mensuales, cuotas de tarjeta y presupuestos en pesos y dólares en un solo libro.",
     url: "/",
     siteName: "ControlaTuti",
     locale: "es_AR",
@@ -43,9 +56,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "ControlaTuti | Finanzas personales",
+    title: "ControlaTuti | Control de gastos personales en ARS y USD",
     description:
-      "Gastos diarios, combustible, servicios mensuales, cuotas de tarjeta y presupuestos en pesos y dólares en un solo libro.",
+      "Gastos diarios, combustible con rendimiento, servicios mensuales, cuotas de tarjeta y presupuestos en pesos y dólares en un solo libro.",
   },
 };
 

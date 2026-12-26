@@ -38,6 +38,7 @@ export async function updateSession(request: NextRequest) {
     "/movimientos",
     "/combustible",
     "/servicios",
+    "/compras",
     "/presupuestos",
     "/cuentas",
   ];

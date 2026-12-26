@@ -23,6 +23,8 @@ import type {
   QuickAddPreset,
   RecurringService,
   ServicePayment,
+  ShoppingItem,
+  ShoppingPriority,
   Transaction,
   TransactionType,
   UserSettings,
@@ -91,6 +93,7 @@ interface FinanceContextValue {
   recurringServices: RecurringService[];
   servicePayments: ServicePayment[];
   budgets: Budget[];
+  shoppingItems: ShoppingItem[];
   // Quick-add & Receipt Scanner modal state
   quickAddOpen: boolean;
   quickAddPreset: QuickAddPreset | null;
@@ -154,6 +157,29 @@ interface FinanceContextValue {
     color: string;
     icon: string;
   }) => Promise<void>;
+  addShoppingItem: (input: {
+    name: string;
+    quantity?: string;
+    store?: string;
+    estimated_price?: number | null;
+    priority?: ShoppingPriority;
+    notes?: string | null;
+  }) => Promise<void>;
+  updateShoppingItem: (
+    id: string,
+    patch: Partial<{
+      name: string;
+      quantity: string;
+      store: string;
+      estimated_price: number | null;
+      priority: ShoppingPriority;
+      notes: string | null;
+      is_checked: boolean;
+    }>
+  ) => Promise<void>;
+  toggleShoppingItem: (id: string) => Promise<void>;
+  deleteShoppingItem: (id: string) => Promise<void>;
+  clearCheckedShoppingItems: (storeFilter?: string | null) => Promise<void>;
   updateSettings: (patch: Partial<UserSettings>) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -192,6 +218,7 @@ export function FinanceProvider({
   );
   const [servicePayments, setServicePayments] = useState<ServicePayment[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
+  const [shoppingItems, setShoppingItems] = useState<ShoppingItem[]>([]);
 
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddPreset, setQuickAddPreset] = useState<QuickAddPreset | null>(
@@ -230,6 +257,7 @@ export function FinanceProvider({
           servicesRes,
           paymentsRes,
           budgetsRes,
+          shoppingRes,
         ] = await Promise.all([
           supabase
             .from("user_settings")
@@ -272,6 +300,12 @@ export function FinanceProvider({
             .select("*")
             .eq("user_id", authUser.id)
             .order("created_at", { ascending: true }),
+          supabase
+            .from("shopping_items")
+            .select("*")
+            .eq("user_id", authUser.id)
+            .order("is_checked", { ascending: true })
+            .order("created_at", { ascending: false }),
         ]);
 
         if (settingsRes.data) {
@@ -330,6 +364,17 @@ export function FinanceProvider({
             budgetsRes.data.map((b) => ({
               ...b,
               limit_amount: Number(b.limit_amount),
+            }))
+          );
+        }
+        if (shoppingRes.data) {
+          setShoppingItems(
+            shoppingRes.data.map((item) => ({
+              ...item,
+              estimated_price:
+                item.estimated_price != null
+                  ? Number(item.estimated_price)
+                  : null,
             }))
           );
         }
@@ -918,6 +963,181 @@ export function FinanceProvider({
     [user, supabase, fetchAllData]
   );
 
+  const addShoppingItem = useCallback(
+    async (input: {
+      name: string;
+      quantity?: string;
+      store?: string;
+      estimated_price?: number | null;
+      priority?: ShoppingPriority;
+      notes?: string | null;
+    }) => {
+      if (!user) return;
+      const cleanName = input.name.trim();
+      if (!cleanName) return;
+      const { data, error } = await supabase
+        .from("shopping_items")
+        .insert({
+          user_id: user.id,
+          name: cleanName,
+          quantity: (input.quantity ?? "1").trim() || "1",
+          store: (input.store ?? "chino").trim() || "chino",
+          estimated_price:
+            input.estimated_price != null && Number.isFinite(input.estimated_price)
+              ? input.estimated_price
+              : null,
+          priority: input.priority ?? "normal",
+          notes: input.notes?.trim() || null,
+          is_checked: false,
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      if (data) {
+        const normalized: ShoppingItem = {
+          ...data,
+          estimated_price:
+            data.estimated_price != null ? Number(data.estimated_price) : null,
+        };
+        setShoppingItems((prev) => [normalized, ...prev]);
+      }
+    },
+    [user, supabase]
+  );
+
+  const updateShoppingItem = useCallback(
+    async (
+      id: string,
+      patch: Partial<{
+        name: string;
+        quantity: string;
+        store: string;
+        estimated_price: number | null;
+        priority: ShoppingPriority;
+        notes: string | null;
+        is_checked: boolean;
+      }>
+    ) => {
+      if (!user) return;
+      const payload: Record<string, unknown> = {};
+      if (patch.name !== undefined) payload.name = patch.name.trim();
+      if (patch.quantity !== undefined)
+        payload.quantity = patch.quantity.trim() || "1";
+      if (patch.store !== undefined) payload.store = patch.store.trim() || "chino";
+      if (patch.estimated_price !== undefined)
+        payload.estimated_price = patch.estimated_price;
+      if (patch.priority !== undefined) payload.priority = patch.priority;
+      if (patch.notes !== undefined) payload.notes = patch.notes?.trim() || null;
+      if (patch.is_checked !== undefined) {
+        payload.is_checked = patch.is_checked;
+        payload.checked_at = patch.is_checked ? new Date().toISOString() : null;
+      }
+
+      const { data, error } = await supabase
+        .from("shopping_items")
+        .update(payload)
+        .eq("id", id)
+        .eq("user_id", user.id)
+        .select("*")
+        .single();
+      if (error) throw error;
+      if (data) {
+        const normalized: ShoppingItem = {
+          ...data,
+          estimated_price:
+            data.estimated_price != null ? Number(data.estimated_price) : null,
+        };
+        setShoppingItems((prev) =>
+          prev.map((item) => (item.id === id ? normalized : item))
+        );
+      }
+    },
+    [user, supabase]
+  );
+
+  const toggleShoppingItem = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      const target = shoppingItems.find((item) => item.id === id);
+      if (!target) return;
+      const nextChecked = !target.is_checked;
+      const nextCheckedAt = nextChecked ? new Date().toISOString() : null;
+
+      setShoppingItems((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? { ...item, is_checked: nextChecked, checked_at: nextCheckedAt }
+            : item
+        )
+      );
+
+      const { error } = await supabase
+        .from("shopping_items")
+        .update({ is_checked: nextChecked, checked_at: nextCheckedAt })
+        .eq("id", id)
+        .eq("user_id", user.id);
+
+      if (error) {
+        setShoppingItems((prev) =>
+          prev.map((item) => (item.id === id ? target : item))
+        );
+        throw error;
+      }
+    },
+    [user, supabase, shoppingItems]
+  );
+
+  const deleteShoppingItem = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      const snapshot = shoppingItems;
+      setShoppingItems((prev) => prev.filter((item) => item.id !== id));
+      const { error } = await supabase
+        .from("shopping_items")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", user.id);
+      if (error) {
+        setShoppingItems(snapshot);
+        throw error;
+      }
+    },
+    [user, supabase, shoppingItems]
+  );
+
+  const clearCheckedShoppingItems = useCallback(
+    async (storeFilter?: string | null) => {
+      if (!user) return;
+      const snapshot = shoppingItems;
+      setShoppingItems((prev) =>
+        prev.filter((item) => {
+          if (!item.is_checked) return true;
+          if (storeFilter && storeFilter !== "all") {
+            return item.store !== storeFilter;
+          }
+          return false;
+        })
+      );
+
+      let query = supabase
+        .from("shopping_items")
+        .delete()
+        .eq("user_id", user.id)
+        .eq("is_checked", true);
+
+      if (storeFilter && storeFilter !== "all") {
+        query = query.eq("store", storeFilter);
+      }
+
+      const { error } = await query;
+      if (error) {
+        setShoppingItems(snapshot);
+        throw error;
+      }
+    },
+    [user, supabase, shoppingItems]
+  );
+
   const updateSettings = useCallback(
     async (patch: Partial<UserSettings>) => {
       if (!user) return;
@@ -960,6 +1180,7 @@ export function FinanceProvider({
       recurringServices: hydratedServices,
       servicePayments: hydratedPayments,
       budgets: hydratedBudgets,
+      shoppingItems,
       quickAddOpen,
       quickAddPreset,
       editingTransaction,
@@ -984,6 +1205,11 @@ export function FinanceProvider({
       updateAccount,
       deleteAccount,
       createCategory,
+      addShoppingItem,
+      updateShoppingItem,
+      toggleShoppingItem,
+      deleteShoppingItem,
+      clearCheckedShoppingItems,
       updateSettings,
       signOut,
     }),
@@ -1002,6 +1228,7 @@ export function FinanceProvider({
       hydratedServices,
       hydratedPayments,
       hydratedBudgets,
+      shoppingItems,
       quickAddOpen,
       quickAddPreset,
       editingTransaction,
@@ -1026,6 +1253,11 @@ export function FinanceProvider({
       updateAccount,
       deleteAccount,
       createCategory,
+      addShoppingItem,
+      updateShoppingItem,
+      toggleShoppingItem,
+      deleteShoppingItem,
+      clearCheckedShoppingItems,
       updateSettings,
       signOut,
     ]

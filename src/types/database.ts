@@ -116,6 +116,22 @@ export interface Budget {
   category?: Category | null;
 }
 
+export type ShoppingPriority = "urgent" | "normal" | "low";
+
+export interface ShoppingItem {
+  id: string;
+  user_id: string;
+  name: string;
+  quantity: string;
+  store: string;
+  estimated_price: number | null;
+  priority: ShoppingPriority;
+  notes: string | null;
+  is_checked: boolean;
+  checked_at: string | null;
+  created_at: string;
+}
+
 export interface QuickAddPrefill {
   amount?: number;
   currency?: Currency;

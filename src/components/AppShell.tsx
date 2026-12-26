@@ -15,6 +15,7 @@ import {
   Plus,
   RefreshCw,
   ScanLine,
+  ShoppingCart,
   Zap,
 } from "lucide-react";
 import { useFinance } from "@/context/FinanceContext";
@@ -29,17 +30,19 @@ const PAGE_TITLES: Record<string, string> = {
   "/movimientos": "Movimientos",
   "/combustible": "Combustible",
   "/servicios": "Servicios",
+  "/compras": "Compras",
   "/presupuestos": "Presupuestos",
   "/cuentas": "Cuentas",
 };
 
 const NAV_ITEMS = [
-  { href: "/", label: "Resumen", icon: LayoutDashboard },
-  { href: "/movimientos", label: "Movimientos", icon: ListOrdered },
-  { href: "/combustible", label: "Combustible", icon: Fuel },
-  { href: "/servicios", label: "Servicios", icon: Zap },
-  { href: "/presupuestos", label: "Presupuestos", icon: PieChart },
-  { href: "/cuentas", label: "Cuentas", icon: CreditCard },
+  { href: "/", label: "Resumen", mobileLabel: "Resumen", icon: LayoutDashboard },
+  { href: "/movimientos", label: "Movimientos", mobileLabel: "Movs", icon: ListOrdered },
+  { href: "/combustible", label: "Combustible", mobileLabel: "Nafta", icon: Fuel },
+  { href: "/servicios", label: "Servicios", mobileLabel: "Servicios", icon: Zap },
+  { href: "/compras", label: "Compras", mobileLabel: "Compras", icon: ShoppingCart },
+  { href: "/presupuestos", label: "Presupuestos", mobileLabel: "Topes", icon: PieChart },
+  { href: "/cuentas", label: "Cuentas", mobileLabel: "Cuentas", icon: CreditCard },
 ];
 
 const CURRENCY_OPTIONS: { id: CurrencyView; label: string; short: string }[] = [
@@ -60,6 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setCurrencyView,
     settings,
     servicePayments,
+    shoppingItems,
     openQuickAdd,
     openReceiptScanner,
     refreshAll,
@@ -71,6 +75,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pendingServicesCount = servicePayments.filter(
     (p) => p.month_year === selectedMonth && p.status === "pending"
   ).length;
+
+  const pendingShoppingCount = shoppingItems.filter((i) => !i.is_checked).length;
 
   const userName =
     settings?.display_name ||
@@ -144,6 +150,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     title={`${pendingServicesCount} servicios pendientes`}
                   >
                     {pendingServicesCount}
+                  </span>
+                )}
+                {item.href === "/compras" && pendingShoppingCount > 0 && (
+                  <span
+                    className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold tabular-nums bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-border)]"
+                    title={`${pendingShoppingCount} productos por comprar`}
+                  >
+                    {pendingShoppingCount}
                   </span>
                 )}
               </Link>
@@ -386,7 +400,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         style={{ viewTransitionName: "app-mobile-nav" }}
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-6 h-15">
+        <div className="grid grid-cols-7 h-15">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
@@ -408,12 +422,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     !active && (
                       <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-[var(--warning)]" />
                     )}
+                  {item.href === "/compras" &&
+                    pendingShoppingCount > 0 &&
+                    !active && (
+                      <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-[var(--accent)]" />
+                    )}
                 </span>
                 <span className="truncate max-w-full px-0.5">
-                  {item.label === "Presupuestos" ? "Topes" : item.label}
+                  {item.mobileLabel}
                 </span>
                 {active && (
-                  <span className="absolute top-0 inset-x-3 h-[2px] bg-[var(--accent)]" />
+                  <span className="absolute top-0 inset-x-2 h-[2px] bg-[var(--accent)]" />
                 )}
               </Link>
             );

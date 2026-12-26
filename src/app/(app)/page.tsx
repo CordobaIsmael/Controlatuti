@@ -5,10 +5,6 @@ import Link from "next/link";
 import {
   ArrowDownRight,
   ArrowUpRight,
-  Fuel,
-  ShoppingCart,
-  Utensils,
-  Zap,
 } from "lucide-react";
 import { useFinance } from "@/context/FinanceContext";
 import {
@@ -35,7 +31,6 @@ export default function DashboardPage() {
     transactions,
     servicePayments,
     budgets,
-    openQuickAdd,
     openEditTransaction,
   } = useFinance();
 
@@ -237,9 +232,9 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* ============================================================
-          CONTEXTO DEL MES + CARGA RAPIDA
+          CONTEXTO DEL MES
           ============================================================ */}
-      <section className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <section>
         <p className="text-sm text-[var(--ink-secondary)]">
           Hola, <strong className="font-semibold text-[var(--ink)]">{userName}</strong>.{" "}
           {monthTx.length}{" "}
@@ -252,83 +247,6 @@ export default function DashboardPage() {
               }.`
             : ", servicios al día."}
         </p>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() =>
-              openQuickAdd({
-                type: "expense",
-                categorySlug: "combustible",
-                title: "Cargar combustible",
-              })
-            }
-            className="ledger-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs cursor-pointer"
-          >
-            <Fuel className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
-            Combustible
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              openQuickAdd({
-                type: "expense",
-                categorySlug: "comidas",
-                title: "Cargar comida o delivery",
-              })
-            }
-            className="ledger-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs cursor-pointer"
-          >
-            <Utensils className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
-            Comida
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              openQuickAdd({
-                type: "expense",
-                categorySlug: "supermercado",
-                title: "Cargar supermercado",
-              })
-            }
-            className="ledger-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs cursor-pointer"
-          >
-            <ShoppingCart className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
-            Súper
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              openQuickAdd({
-                type: "expense",
-                categorySlug: "servicios",
-                title: "Cargar pago de servicio",
-              })
-            }
-            className="ledger-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs cursor-pointer"
-          >
-            <Zap className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
-            Servicio
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              openQuickAdd({
-                type: "income",
-                categorySlug: "sueldo",
-                title: "Registrar ingreso",
-              })
-            }
-            className="ledger-btn-positive inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs cursor-pointer"
-          >
-            <ArrowUpRight className="w-3.5 h-3.5" />
-            Ingreso
-          </button>
-        </div>
       </section>
 
       {/* ============================================================

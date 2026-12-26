@@ -117,16 +117,39 @@ export interface Budget {
 }
 
 export type ShoppingPriority = "urgent" | "normal" | "low";
+export type FamilyRole = "owner" | "member";
+
+export interface FamilyMember {
+  id: string;
+  family_id: string;
+  user_id: string;
+  role: FamilyRole;
+  member_name: string;
+  joined_at: string;
+}
+
+export interface Family {
+  id: string;
+  name: string;
+  invite_code: string;
+  created_by: string;
+  created_at: string;
+  members: FamilyMember[];
+  myRole: FamilyRole;
+}
 
 export interface ShoppingItem {
   id: string;
   user_id: string;
+  family_id: string | null;
   name: string;
   quantity: string;
   store: string;
   estimated_price: number | null;
   priority: ShoppingPriority;
   notes: string | null;
+  added_by_name: string | null;
+  checked_by_name: string | null;
   is_checked: boolean;
   checked_at: string | null;
   created_at: string;

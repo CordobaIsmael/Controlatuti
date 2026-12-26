@@ -50,7 +50,15 @@ export async function updateSession(request: NextRequest) {
 
   if (!hasSession && isProtectedAppRoute) {
     const url = request.nextUrl.clone();
-    url.pathname = pathname === "/" ? "/landing" : "/login";
+    if (pathname === "/") {
+      url.pathname = "/landing";
+      url.search = "";
+    } else {
+      const nextTarget = `${pathname}${request.nextUrl.search}`;
+      url.pathname = "/login";
+      url.search = "";
+      url.searchParams.set("next", nextTarget);
+    }
     return NextResponse.redirect(url);
   }
 

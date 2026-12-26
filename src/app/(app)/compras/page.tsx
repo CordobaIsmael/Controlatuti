@@ -2,30 +2,44 @@
 
 import {
   startTransition,
+  Suspense,
+  useEffect,
   useMemo,
   useRef,
   useState,
   ViewTransition,
 } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   Check,
   Copy,
+  Crown,
   Flame,
+  Home,
+  KeyRound,
   Loader2,
+  Lock,
+  LogOut,
   Pencil,
   Plus,
   Receipt,
+  RefreshCw,
   Search,
+  Settings2,
+  Share2,
   ShoppingBag,
   ShoppingCart,
   Store,
   Trash2,
+  UserMinus,
+  UserPlus,
+  Users,
   X,
 } from "lucide-react";
 import { useFinance } from "@/context/FinanceContext";
 import { formatCurrency } from "@/lib/format";
-import type { ShoppingItem, ShoppingPriority } from "@/types/database";
+import type { Family, ShoppingItem, ShoppingPriority } from "@/types/database";
 
 interface StoreOption {
   id: string;
@@ -59,6 +73,8 @@ const PRIORITY_RANK: Record<ShoppingPriority, number> = {
   low: 2,
 };
 
+const ACTIVE_LIST_STORAGE_KEY = "controlatuti_active_shopping_scope";
+
 function getStoreLabel(storeId: string): string {
   return (
     SHOPPING_STORES.find((s) => s.id === storeId)?.label ??
@@ -67,17 +83,71 @@ function getStoreLabel(storeId: string): string {
 }
 
 export default function ComprasPage() {
+  return (
+    <Suspense fallback={<div className="min-h-[320px]" />}>
+      <ComprasPageContent />
+    </Suspense>
+  );
+}
+
+function ComprasPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const {
+    user,
+    families,
     shoppingItems,
     addShoppingItem,
     updateShoppingItem,
     toggleShoppingItem,
     deleteShoppingItem,
     clearCheckedShoppingItems,
+    createFamily,
+    joinFamilyByCode,
+    renameFamily,
+    regenerateFamilyInviteCode,
+    removeFamilyMember,
+    leaveFamily,
     openQuickAdd,
   } = useFinance();
 
   const nameInputRef = useRef<HTMLInputElement>(null);
+
+  // Ámbito activo: "personal" o ID de una familia
+  const [activeScope, setActiveScope] = useState<string>("personal");
+
+  // Cargar última lista seleccionada en este navegador
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(ACTIVE_LIST_STORAGE_KEY);
+      if (saved && (saved === "personal" || families.some((f) => f.id === saved))) {
+        setActiveScope(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [families]);
+
+  // Si saliste o se eliminó la familia activa, volver a personal
+  const activeFamily: Family | null = useMemo(() => {
+    if (activeScope === "personal") return null;
+    return families.find((f) => f.id === activeScope) ?? null;
+  }, [activeScope, families]);
+
+  const effectiveFamilyId: string | null = activeFamily?.id ?? null;
+
+  function selectScope(nextScope: string) {
+    startTransition(() => {
+      setActiveScope(nextScope);
+      setStoreFilter("all");
+      setSearch("");
+    });
+    try {
+      window.localStorage.setItem(ACTIVE_LIST_STORAGE_KEY, nextScope);
+    } catch {
+      // ignore
+    }
+  }
 
   // Formulario rápido de carga
   const [name, setName] = useState("");
@@ -96,7 +166,7 @@ export default function ComprasPage() {
   const [copiedList, setCopiedList] = useState(false);
   const [clearingChecked, setClearingChecked] = useState(false);
 
-  // Modal de edición
+  // Modal de edición de producto
   const [editingItem, setEditingItem] = useState<ShoppingItem | null>(null);
   const [editName, setEditName] = useState("");
   const [editQuantity, setEditQuantity] = useState("1");
@@ -106,20 +176,74 @@ export default function ComprasPage() {
   const [editNotes, setEditNotes] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
+  // Modal de crear / unirse a una familia
+  const [familyModalOpen, setFamilyModalOpen] = useState(false);
+  const [familyModalTab, setFamilyModalTab] = useState<"create" | "join">(
+    "create"
+  );
+  const [newFamilyName, setNewFamilyName] = useState("");
+  const [joinCode, setJoinCode] = useState("");
+  const [familyBusy, setFamilyBusy] = useState(false);
+  const [familyError, setFamilyError] = useState<string | null>(null);
+
+  // Modal de invitar / gestionar familia activa
+  const [manageModalOpen, setManageModalOpen] = useState(false);
+  const [manageTab, setManageTab] = useState<"invite" | "settings">("invite");
+  const [renameDraft, setRenameDraft] = useState("");
+  const [manageBusy, setManageBusy] = useState(false);
+  const [manageError, setManageError] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedInviteMsg, setCopiedInviteMsg] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+
+  // Si llega un link con ?codigo=XXXX-XXXX, abrir modal de unirse prellenado
+  useEffect(() => {
+    const codeParam = searchParams.get("codigo");
+    if (codeParam && codeParam.trim().length > 0) {
+      setJoinCode(codeParam.trim().toUpperCase());
+      setFamilyModalTab("join");
+      setFamilyError(null);
+      setFamilyModalOpen(true);
+    }
+  }, [searchParams]);
+
+  // Contadores pendientes por lista para el selector superior
+  const pendingCountsByScope = useMemo(() => {
+    const map = new Map<string, number>();
+    let personalCount = 0;
+    for (const item of shoppingItems) {
+      if (item.is_checked) continue;
+      if (item.family_id) {
+        map.set(item.family_id, (map.get(item.family_id) ?? 0) + 1);
+      } else {
+        personalCount += 1;
+      }
+    }
+    map.set("personal", personalCount);
+    return map;
+  }, [shoppingItems]);
+
+  // Ítems pertenecientes a la lista actualmente seleccionada (personal o familia)
+  const scopedItems = useMemo(() => {
+    return shoppingItems.filter(
+      (item) => (item.family_id ?? null) === effectiveFamilyId
+    );
+  }, [shoppingItems, effectiveFamilyId]);
+
   const normalizedSearch = search.trim().toLowerCase();
 
   const filteredItems = useMemo(() => {
-    return shoppingItems.filter((item) => {
+    return scopedItems.filter((item) => {
       if (storeFilter !== "all" && item.store !== storeFilter) return false;
       if (normalizedSearch) {
-        const hay = `${item.name} ${item.notes ?? ""} ${getStoreLabel(
-          item.store
-        )}`.toLowerCase();
+        const hay = `${item.name} ${item.notes ?? ""} ${
+          item.added_by_name ?? ""
+        } ${getStoreLabel(item.store)}`.toLowerCase();
         if (!hay.includes(normalizedSearch)) return false;
       }
       return true;
     });
-  }, [shoppingItems, storeFilter, normalizedSearch]);
+  }, [scopedItems, storeFilter, normalizedSearch]);
 
   const pendingItems = useMemo(() => {
     return filteredItems
@@ -141,47 +265,43 @@ export default function ComprasPage() {
       );
   }, [filteredItems]);
 
-  // Estadísticas globales (independientes de búsqueda para el resumen superior)
+  // Estadísticas de la lista activa
   const stats = useMemo(() => {
     let pending = 0;
     let urgent = 0;
     let checked = 0;
     let pendingEstimated = 0;
     let checkedEstimated = 0;
-    let hasEstimated = false;
 
-    for (const item of shoppingItems) {
+    for (const item of scopedItems) {
       if (item.is_checked) {
         checked += 1;
         if (item.estimated_price != null && item.estimated_price > 0) {
           checkedEstimated += item.estimated_price;
-          hasEstimated = true;
         }
       } else {
         pending += 1;
         if (item.priority === "urgent") urgent += 1;
         if (item.estimated_price != null && item.estimated_price > 0) {
           pendingEstimated += item.estimated_price;
-          hasEstimated = true;
         }
       }
     }
 
     return {
-      total: shoppingItems.length,
+      total: scopedItems.length,
       pending,
       urgent,
       checked,
       pendingEstimated,
       checkedEstimated,
-      hasEstimated,
     };
-  }, [shoppingItems]);
+  }, [scopedItems]);
 
-  // Comercios presentes + siempre chino y mayorista como accesos principales
+  // Comercios presentes + chino y mayorista siempre visibles
   const availableStoreTabs = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const item of shoppingItems) {
+    for (const item of scopedItems) {
       if (!item.is_checked) {
         counts.set(item.store, (counts.get(item.store) ?? 0) + 1);
       } else if (!counts.has(item.store)) {
@@ -199,9 +319,9 @@ export default function ComprasPage() {
       ...s,
       pendingCount: counts.get(s.id) ?? 0,
     }));
-  }, [shoppingItems, storeFilter]);
+  }, [scopedItems, storeFilter]);
 
-  // Agrupación por comercio para la vista "Por comercio"
+  // Agrupación por comercio
   const groupedPending = useMemo(() => {
     const groups = new Map<string, ShoppingItem[]>();
     for (const item of pendingItems) {
@@ -258,6 +378,7 @@ export default function ComprasPage() {
         estimated_price: parsedPrice,
         priority,
         notes: notes.trim() || null,
+        family_id: effectiveFamilyId,
       });
       setName("");
       setQuantity("1");
@@ -285,6 +406,7 @@ export default function ComprasPage() {
         quantity: suggestion.quantity,
         store: suggestion.store,
         priority: "normal",
+        family_id: effectiveFamilyId,
       });
     } finally {
       setAdding(false);
@@ -303,8 +425,7 @@ export default function ComprasPage() {
 
   async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
-    if (!editingItem) return;
-    if (!editName.trim()) return;
+    if (!editingItem || !editName.trim()) return;
 
     const parsedPrice = editPrice.trim()
       ? Number(editPrice.replace(",", "."))
@@ -354,13 +475,16 @@ export default function ComprasPage() {
       blocks.push(`${header}\n${lines.join("\n")}`);
     }
 
-    const text = `Lista de compras:\n\n${blocks.join("\n\n")}`;
+    const title = activeFamily
+      ? `Lista de compras — ${activeFamily.name}:`
+      : "Lista de compras:";
+    const text = `${title}\n\n${blocks.join("\n\n")}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedList(true);
       setTimeout(() => setCopiedList(false), 2000);
     } catch {
-      // Silencioso si el navegador bloquea portapapeles
+      // ignore
     }
   }
 
@@ -371,6 +495,8 @@ export default function ComprasPage() {
     const storeTitle =
       uniqueStores.length === 1
         ? `Compra en ${getStoreLabel(uniqueStores[0])}`
+        : activeFamily
+        ? `Compra para ${activeFamily.name}`
         : "Compra para la casa";
 
     const totalEstimated = checkedItems.reduce(
@@ -405,7 +531,7 @@ export default function ComprasPage() {
     if (checkedItems.length === 0) return;
     setClearingChecked(true);
     try {
-      await clearCheckedShoppingItems(storeFilter);
+      await clearCheckedShoppingItems(storeFilter, effectiveFamilyId);
     } finally {
       setClearingChecked(false);
     }
@@ -417,7 +543,184 @@ export default function ComprasPage() {
     nameInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
+  // ---- Acciones de Familia ----
+  function openCreateJoinModal(tab: "create" | "join") {
+    setFamilyModalTab(tab);
+    setFamilyError(null);
+    setFamilyModalOpen(true);
+  }
+
+  async function handleCreateFamily(e: React.FormEvent) {
+    e.preventDefault();
+    setFamilyError(null);
+    const clean = newFamilyName.trim();
+    if (!clean) {
+      setFamilyError("Escribí un nombre para tu casa o familia.");
+      return;
+    }
+    setFamilyBusy(true);
+    try {
+      const created = await createFamily(clean);
+      setNewFamilyName("");
+      setFamilyModalOpen(false);
+      selectScope(created.id);
+      setRenameDraft(created.name);
+      setManageTab("invite");
+      setManageError(null);
+      setConfirmLeave(false);
+      setManageModalOpen(true);
+    } catch (err) {
+      setFamilyError(
+        err instanceof Error ? err.message : "No pudimos crear la familia."
+      );
+    } finally {
+      setFamilyBusy(false);
+    }
+  }
+
+  async function handleJoinFamily(e: React.FormEvent) {
+    e.preventDefault();
+    setFamilyError(null);
+    const clean = joinCode.trim();
+    if (!clean) {
+      setFamilyError("Ingresá el código que te compartieron.");
+      return;
+    }
+    setFamilyBusy(true);
+    try {
+      const joined = await joinFamilyByCode(clean);
+      setJoinCode("");
+      setFamilyModalOpen(false);
+      selectScope(joined.id);
+      if (searchParams.get("codigo")) {
+        router.replace("/compras");
+      }
+    } catch (err) {
+      setFamilyError(
+        err instanceof Error
+          ? err.message
+          : "No pudimos unirte con ese código."
+      );
+    } finally {
+      setFamilyBusy(false);
+    }
+  }
+
+  function openManageModal(tab: "invite" | "settings") {
+    if (!activeFamily) return;
+    setRenameDraft(activeFamily.name);
+    setManageTab(tab);
+    setManageError(null);
+    setConfirmLeave(false);
+    setManageModalOpen(true);
+  }
+
+  async function handleCopyInviteCode() {
+    if (!activeFamily) return;
+    try {
+      await navigator.clipboard.writeText(activeFamily.invite_code);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 1800);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleCopyInviteWhatsApp() {
+    if (!activeFamily) return;
+    const origin =
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "https://controlatuti.vercel.app";
+    const link = `${origin}/compras?codigo=${activeFamily.invite_code}`;
+    const msg = `Sumate a la lista de compras de *${activeFamily.name}* en ControlaTuti:\n${link}\n\nCódigo de familia: *${activeFamily.invite_code}*\n(Solo compartimos la lista de compras, tus gastos y cuentas siguen siendo privados.)`;
+    try {
+      await navigator.clipboard.writeText(msg);
+      setCopiedInviteMsg(true);
+      setTimeout(() => setCopiedInviteMsg(false), 2200);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleRenameFamily(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeFamily) return;
+    setManageError(null);
+    if (!renameDraft.trim()) {
+      setManageError("El nombre no puede quedar vacío.");
+      return;
+    }
+    setManageBusy(true);
+    try {
+      await renameFamily(activeFamily.id, renameDraft.trim());
+    } catch (err) {
+      setManageError(
+        err instanceof Error ? err.message : "No pudimos guardar el nombre."
+      );
+    } finally {
+      setManageBusy(false);
+    }
+  }
+
+  async function handleRegenerateCode() {
+    if (!activeFamily) return;
+    setManageError(null);
+    setManageBusy(true);
+    try {
+      await regenerateFamilyInviteCode(activeFamily.id);
+    } catch (err) {
+      setManageError(
+        err instanceof Error ? err.message : "No pudimos renovar el código."
+      );
+    } finally {
+      setManageBusy(false);
+    }
+  }
+
+  async function handleRemoveMember(targetUserId: string) {
+    if (!activeFamily) return;
+    setManageError(null);
+    setManageBusy(true);
+    try {
+      await removeFamilyMember(activeFamily.id, targetUserId);
+    } catch (err) {
+      setManageError(
+        err instanceof Error ? err.message : "No pudimos quitar al integrante."
+      );
+    } finally {
+      setManageBusy(false);
+    }
+  }
+
+  async function handleLeaveFamily() {
+    if (!activeFamily) return;
+    setManageError(null);
+    setManageBusy(true);
+    try {
+      await leaveFamily(activeFamily.id);
+      setManageModalOpen(false);
+      selectScope("personal");
+    } catch (err) {
+      setManageError(
+        err instanceof Error ? err.message : "No pudimos salir de la familia."
+      );
+    } finally {
+      setManageBusy(false);
+    }
+  }
+
   function renderItemRow(item: ShoppingItem, showStoreBadge: boolean) {
+    const attribution = activeFamily
+      ? item.is_checked
+        ? item.checked_by_name
+          ? `Tildó ${item.checked_by_name}`
+          : null
+        : item.added_by_name
+        ? `Agregó ${item.added_by_name}`
+        : null
+      : null;
+
     return (
       <div
         key={item.id}
@@ -485,9 +788,11 @@ export default function ComprasPage() {
               )}
             </div>
 
-            {item.notes && (
+            {(item.notes || attribution) && (
               <p className="text-xs text-[var(--ink-muted)] mt-0.5 truncate">
                 {item.notes}
+                {item.notes && attribution ? " · " : ""}
+                {attribution}
               </p>
             )}
           </button>
@@ -533,7 +838,176 @@ export default function ComprasPage() {
   return (
     <div className="space-y-6">
       {/* ============================================================
-          CONTEXTO + RESUMEN CONTABLE DE LA LISTA
+          SELECTOR DE LISTA: PERSONAL vs FAMILIA / CASA
+          ============================================================ */}
+      <section className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Listas de compras"
+          className="flex flex-wrap items-center gap-2"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!activeFamily}
+            onClick={() => selectScope("personal")}
+            className={`inline-flex items-center gap-2 h-9 px-3.5 rounded-lg text-xs sm:text-sm font-medium border transition-colors cursor-pointer ${
+              !activeFamily
+                ? "bg-[var(--bg-surface)] text-[var(--accent-text)] border-[var(--accent-border)] font-semibold"
+                : "bg-[var(--bg-rail)] text-[var(--ink-secondary)] border-[var(--border-hairline)] hover:text-[var(--ink)]"
+            }`}
+          >
+            <Lock className="w-3.5 h-3.5 shrink-0" />
+            <span>Mi lista personal</span>
+            {(pendingCountsByScope.get("personal") ?? 0) > 0 && (
+              <span className="px-1.5 py-0.5 rounded-md bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[11px] font-mono tabular-nums text-[var(--ink-secondary)]">
+                {pendingCountsByScope.get("personal")}
+              </span>
+            )}
+          </button>
+
+          {families.map((fam) => {
+            const isActive = activeFamily?.id === fam.id;
+            const pendingCount = pendingCountsByScope.get(fam.id) ?? 0;
+            return (
+              <button
+                key={fam.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => selectScope(fam.id)}
+                className={`inline-flex items-center gap-2 h-9 px-3.5 rounded-lg text-xs sm:text-sm font-medium border transition-colors cursor-pointer ${
+                  isActive
+                    ? "bg-[var(--bg-surface)] text-[var(--accent-text)] border-[var(--accent-border)] font-semibold"
+                    : "bg-[var(--bg-rail)] text-[var(--ink-secondary)] border-[var(--border-hairline)] hover:text-[var(--ink)]"
+                }`}
+              >
+                <Home className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate max-w-[160px]">{fam.name}</span>
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[11px] font-mono tabular-nums text-[var(--accent-text)]">
+                  {pendingCount}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => openCreateJoinModal("create")}
+          className="ledger-btn-secondary inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs sm:text-sm cursor-pointer"
+        >
+          <Users className="w-3.5 h-3.5 text-[var(--accent)]" />
+          <span>
+            {families.length === 0
+              ? "Crear o unirte a una familia"
+              : "Nueva familia / Unirme"}
+          </span>
+        </button>
+      </section>
+
+      {/* ============================================================
+          BANNER DE FAMILIA ACTIVA (INTEGRANTES + PRIVACIDAD + INVITAR)
+          ============================================================ */}
+      {activeFamily ? (
+        <section className="ledger-panel rounded-xl px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
+                <Home className="w-4 h-4 text-[var(--accent)]" />
+                {activeFamily.name}
+              </span>
+              <span className="px-2 py-0.5 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[11px] font-medium text-[var(--accent-text)]">
+                Lista compartida en vivo
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {activeFamily.members.map((m) => (
+                <span
+                  key={m.id}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--bg-rail)] border border-[var(--border-hairline)] text-xs text-[var(--ink-secondary)]"
+                >
+                  {m.role === "owner" && (
+                    <Crown className="w-3 h-3 text-[var(--warning)]" />
+                  )}
+                  <span>{m.member_name}</span>
+                  {m.user_id === user?.id && (
+                    <span className="text-[11px] text-[var(--ink-muted)]">
+                      (vos)
+                    </span>
+                  )}
+                </span>
+              ))}
+            </div>
+
+            <p className="text-xs text-[var(--ink-muted)] flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 shrink-0 text-[var(--accent)]" />
+              <span>
+                Solo se comparte esta lista de compras. Tus gastos, cuentas y
+                saldos siguen siendo 100% privados.
+              </span>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => openManageModal("invite")}
+              className="ledger-btn-primary inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs cursor-pointer"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Invitar ({activeFamily.invite_code})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openManageModal("settings")}
+              className="ledger-btn-secondary inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs cursor-pointer"
+            >
+              <Settings2 className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+              <span>Gestionar</span>
+            </button>
+          </div>
+        </section>
+      ) : families.length === 0 ? (
+        <section className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-rail)]/60 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-3">
+            <span className="w-9 h-9 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex items-center justify-center shrink-0 text-[var(--accent)]">
+              <Users className="w-4 h-4" />
+            </span>
+            <div>
+              <p className="text-xs sm:text-sm font-semibold text-[var(--ink)]">
+                ¿Compartís casa con alguien?
+              </p>
+              <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+                Creá una familia o unite con un código para compartir solo la
+                lista de compras en tiempo real, manteniendo tus finanzas
+                privadas.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => openCreateJoinModal("join")}
+              className="ledger-btn-secondary h-8 px-3 rounded-lg text-xs cursor-pointer"
+            >
+              Tengo un código
+            </button>
+            <button
+              type="button"
+              onClick={() => openCreateJoinModal("create")}
+              className="ledger-btn-primary h-8 px-3 rounded-lg text-xs cursor-pointer"
+            >
+              Crear familia
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {/* ============================================================
+          RESUMEN CONTABLE DE LA LISTA ACTIVA
           ============================================================ */}
       <section className="ledger-panel rounded-xl overflow-hidden">
         <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-hairline)]">
@@ -572,7 +1046,7 @@ export default function ComprasPage() {
             </div>
             <p className="text-xs text-[var(--ink-muted)] mt-1">
               {stats.checked > 0
-                ? "Podés pasarlos a tus gastos en un clic."
+                ? "Podés pasarlos a tu libro de gastos en un clic."
                 : "Tildá cada producto a medida que lo agarrás."}
             </p>
           </div>
@@ -596,18 +1070,19 @@ export default function ComprasPage() {
       </section>
 
       {/* ============================================================
-          AGREGADO RAPIDO (EN 2 SEGUNDOS DESDE LA COCINA)
+          AGREGADO RAPIDO
           ============================================================ */}
       <section className="ledger-panel rounded-xl p-5 space-y-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-[15px] font-semibold text-[var(--ink)]">
-              Anotar qué falta en casa
-            </h2>
-            <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-              Elegí dónde conviene comprarlo (chino, mayorista, súper, verdulería) para tener la lista ordenada al salir.
-            </p>
-          </div>
+        <div>
+          <h2 className="text-[15px] font-semibold text-[var(--ink)]">
+            {activeFamily
+              ? `Anotar en ${activeFamily.name}`
+              : "Anotar qué falta en casa"}
+          </h2>
+          <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+            Elegí dónde conviene comprarlo (chino, mayorista, súper, verdulería)
+            para tener la lista ordenada al salir.
+          </p>
         </div>
 
         <form onSubmit={handleAdd} className="space-y-3">
@@ -730,8 +1205,7 @@ export default function ComprasPage() {
           )}
         </form>
 
-        {/* Sugerencias rápidas solo cuando la lista está vacía */}
-        {shoppingItems.length === 0 && (
+        {scopedItems.length === 0 && (
           <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-wrap items-center gap-2">
             <span className="text-xs text-[var(--ink-muted)] mr-1">
               Básicos para arrancar:
@@ -746,7 +1220,9 @@ export default function ComprasPage() {
               >
                 <Plus className="w-3 h-3 text-[var(--accent)]" />
                 {s.name}
-                <span className="text-[var(--ink-muted)]">· {getStoreLabel(s.store).split(" ")[0]}</span>
+                <span className="text-[var(--ink-muted)]">
+                  · {getStoreLabel(s.store).split(" ")[0]}
+                </span>
               </button>
             ))}
           </div>
@@ -756,10 +1232,9 @@ export default function ComprasPage() {
       {/* ============================================================
           FILTROS POR COMERCIO + BUSQUEDA + COPIAR WHATSAPP
           ============================================================ */}
-      {shoppingItems.length > 0 && (
+      {scopedItems.length > 0 && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {/* Pestañas de comercio */}
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
@@ -790,7 +1265,6 @@ export default function ComprasPage() {
               ))}
             </div>
 
-            {/* Vista agrupada / lista + Copiar WhatsApp */}
             <div className="flex items-center gap-2">
               {storeFilter === "all" && (
                 <div className="inline-flex rounded-lg bg-[var(--bg-rail)] border border-[var(--border-hairline)] p-0.5 text-xs font-medium">
@@ -841,7 +1315,6 @@ export default function ComprasPage() {
             </div>
           </div>
 
-          {/* Buscador */}
           <div className="relative">
             <Search className="w-4 h-4 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -859,7 +1332,9 @@ export default function ComprasPage() {
           PRODUCTOS PENDIENTES
           ============================================================ */}
       <ViewTransition
-        key={`${storeFilter}-${groupByStore ? "grouped" : "flat"}`}
+        key={`${effectiveFamilyId ?? "personal"}-${storeFilter}-${
+          groupByStore ? "grouped" : "flat"
+        }`}
         name="shopping-list"
         enter="vt-crossfade"
         exit="vt-crossfade"
@@ -873,20 +1348,22 @@ export default function ComprasPage() {
                 <ShoppingCart className="w-5 h-5" />
               </div>
               <p className="text-sm font-semibold text-[var(--ink)]">
-                {shoppingItems.length === 0
-                  ? "Tu lista de compras está vacía"
+                {scopedItems.length === 0
+                  ? activeFamily
+                    ? `La lista de ${activeFamily.name} está vacía`
+                    : "Tu lista de compras está vacía"
                   : storeFilter !== "all"
                   ? `No falta nada para comprar en ${getStoreLabel(storeFilter)}`
                   : search.trim()
                   ? "No encontramos productos con esa búsqueda"
-                  : "¡Ya tildaste todo lo que faltaba!"}
+                  : "¡Ya tildaron todo lo que faltaba!"}
               </p>
               <p className="text-xs text-[var(--ink-muted)] mt-1">
-                {shoppingItems.length === 0
-                  ? "Anotá arriba lo que se vaya terminando en casa para tenerlo a mano cuando salgas."
+                {scopedItems.length === 0
+                  ? "Anotá arriba lo que se vaya terminando en casa para tenerlo a mano al salir."
                   : checkedItems.length > 0
-                  ? "Podés registrar la compra como gasto o limpiar los productos tildados abajo."
-                  : "Sumá un producto nuevo arriba cuando necesites reponer algo."}
+                  ? "Podés registrar tu compra como gasto personal o limpiar los productos tildados abajo."
+                  : "Sumá un producto nuevo arriba cuando necesiten reponer algo."}
               </p>
             </section>
           ) : groupByStore && storeFilter === "all" ? (
@@ -968,7 +1445,9 @@ export default function ComprasPage() {
                 En el carrito / Comprados ({checkedItems.length})
               </h2>
               <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-                Cuando pases por caja, podés registrar el gasto directo en tu libro y limpiar los tildados.
+                {activeFamily
+                  ? "Al registrar como gasto, el movimiento se anota solo en tu libro personal."
+                  : "Cuando pases por caja, podés registrar el gasto directo en tu libro y limpiar los tildados."}
               </p>
             </div>
 
@@ -1002,6 +1481,460 @@ export default function ComprasPage() {
             {checkedItems.map((item) => renderItemRow(item, true))}
           </div>
         </section>
+      )}
+
+      {/* ============================================================
+          MODAL: CREAR FAMILIA / UNIRME CON CODIGO
+          ============================================================ */}
+      {familyModalOpen && (
+        <ViewTransition
+          name="family-setup-modal"
+          enter="vt-modal"
+          exit="vt-modal"
+          share="vt-modal"
+          update="vt-modal"
+        >
+          <div
+            className="fixed inset-0 z-50 bg-[var(--backdrop)] flex items-end sm:items-center justify-center p-0 sm:p-4"
+            onClick={() => setFamilyModalOpen(false)}
+          >
+            <div
+              className="w-full sm:max-w-md bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-t-2xl sm:rounded-xl p-6 space-y-5 crossfade-enter"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-editorial text-2xl font-medium text-[var(--ink)]">
+                    Familia / Casa
+                  </h3>
+                  <p className="text-xs text-[var(--ink-muted)] mt-1">
+                    Compartí únicamente la lista de compras con quienes viven con
+                    vos. Tus cuentas y gastos siguen privados.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFamilyModalOpen(false)}
+                  aria-label="Cerrar"
+                  className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink)] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 p-1 rounded-lg bg-[var(--bg-rail)] border border-[var(--border-hairline)]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    startTransition(() => {
+                      setFamilyModalTab("create");
+                      setFamilyError(null);
+                    });
+                  }}
+                  className={`py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                    familyModalTab === "create"
+                      ? "bg-[var(--bg-surface)] text-[var(--ink)] border border-[var(--border-hairline)]"
+                      : "text-[var(--ink-secondary)] hover:text-[var(--ink)] border border-transparent"
+                  }`}
+                >
+                  Crear familia
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    startTransition(() => {
+                      setFamilyModalTab("join");
+                      setFamilyError(null);
+                    });
+                  }}
+                  className={`py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                    familyModalTab === "join"
+                      ? "bg-[var(--bg-surface)] text-[var(--ink)] border border-[var(--border-hairline)]"
+                      : "text-[var(--ink-secondary)] hover:text-[var(--ink)] border border-transparent"
+                  }`}
+                >
+                  Unirme con código
+                </button>
+              </div>
+
+              {familyError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-lg bg-[var(--negative-soft)] border border-[var(--negative-border)] p-3 text-xs font-medium text-[var(--negative)]"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{familyError}</span>
+                </div>
+              )}
+
+              {familyModalTab === "create" ? (
+                <form onSubmit={handleCreateFamily} className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="new-family-name"
+                      className="block text-xs font-medium text-[var(--ink-secondary)] mb-1.5"
+                    >
+                      Nombre de la casa o familia
+                    </label>
+                    <input
+                      id="new-family-name"
+                      type="text"
+                      required
+                      maxLength={80}
+                      value={newFamilyName}
+                      onChange={(e) => setNewFamilyName(e.target.value)}
+                      placeholder="Ej: Casa Córdoba, Depto 4B, Familia Pérez..."
+                      className="ledger-input w-full h-10 px-3.5 rounded-lg text-sm"
+                    />
+                    <p className="text-[11px] text-[var(--ink-muted)] mt-1.5">
+                      Al crearla te damos un código de invitación para mandar por
+                      WhatsApp al resto de la casa.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFamilyModalOpen(false)}
+                      className="ledger-btn-secondary h-9 px-3.5 rounded-lg text-xs cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={familyBusy}
+                      className="ledger-btn-primary h-9 px-4 rounded-lg text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      {familyBusy ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Home className="w-3.5 h-3.5" />
+                      )}
+                      <span>Crear familia</span>
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <form onSubmit={handleJoinFamily} className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="join-family-code"
+                      className="block text-xs font-medium text-[var(--ink-secondary)] mb-1.5"
+                    >
+                      Código de invitación
+                    </label>
+                    <input
+                      id="join-family-code"
+                      type="text"
+                      required
+                      maxLength={12}
+                      value={joinCode}
+                      onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                      placeholder="Ej: K7M4-P9X2"
+                      className="ledger-input w-full h-10 px-3.5 rounded-lg text-sm font-mono uppercase tracking-[0.12em]"
+                    />
+                    <p className="text-[11px] text-[var(--ink-muted)] mt-1.5">
+                      Pedile el código a quien creó la familia en su pantalla de
+                      Compras.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFamilyModalOpen(false)}
+                      className="ledger-btn-secondary h-9 px-3.5 rounded-lg text-xs cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={familyBusy}
+                      className="ledger-btn-primary h-9 px-4 rounded-lg text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      {familyBusy ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <KeyRound className="w-3.5 h-3.5" />
+                      )}
+                      <span>Unirme a la familia</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        </ViewTransition>
+      )}
+
+      {/* ============================================================
+          MODAL: INVITAR Y GESTIONAR FAMILIA ACTIVA
+          ============================================================ */}
+      {manageModalOpen && activeFamily && (
+        <ViewTransition
+          name="family-manage-modal"
+          enter="vt-modal"
+          exit="vt-modal"
+          share="vt-modal"
+          update="vt-modal"
+        >
+          <div
+            className="fixed inset-0 z-50 bg-[var(--backdrop)] flex items-end sm:items-center justify-center p-0 sm:p-4"
+            onClick={() => setManageModalOpen(false)}
+          >
+            <div
+              className="w-full sm:max-w-md bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-t-2xl sm:rounded-xl p-6 space-y-5 max-h-[90vh] overflow-y-auto crossfade-enter"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-editorial text-2xl font-medium text-[var(--ink)]">
+                    {activeFamily.name}
+                  </h3>
+                  <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+                    {activeFamily.members.length}{" "}
+                    {activeFamily.members.length === 1
+                      ? "integrante"
+                      : "integrantes"}{" "}
+                    · Lista de compras compartida
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setManageModalOpen(false)}
+                  aria-label="Cerrar"
+                  className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink)] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 p-1 rounded-lg bg-[var(--bg-rail)] border border-[var(--border-hairline)]">
+                <button
+                  type="button"
+                  onClick={() => setManageTab("invite")}
+                  className={`py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                    manageTab === "invite"
+                      ? "bg-[var(--bg-surface)] text-[var(--ink)] border border-[var(--border-hairline)]"
+                      : "text-[var(--ink-secondary)] hover:text-[var(--ink)] border border-transparent"
+                  }`}
+                >
+                  Invitar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setManageTab("settings")}
+                  className={`py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                    manageTab === "settings"
+                      ? "bg-[var(--bg-surface)] text-[var(--ink)] border border-[var(--border-hairline)]"
+                      : "text-[var(--ink-secondary)] hover:text-[var(--ink)] border border-transparent"
+                  }`}
+                >
+                  Integrantes y ajustes
+                </button>
+              </div>
+
+              {manageError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-lg bg-[var(--negative-soft)] border border-[var(--negative-border)] p-3 text-xs font-medium text-[var(--negative)]"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{manageError}</span>
+                </div>
+              )}
+
+              {manageTab === "invite" ? (
+                <div className="space-y-4">
+                  <div className="rounded-xl bg-[var(--bg-rail)] border border-[var(--border-hairline)] p-4 text-center space-y-2">
+                    <p className="text-[11px] font-mono uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                      Código de invitación
+                    </p>
+                    <p className="font-mono text-2xl font-semibold tracking-[0.16em] text-[var(--ink)] select-all">
+                      {activeFamily.invite_code}
+                    </p>
+                    <p className="text-xs text-[var(--ink-muted)]">
+                      Quien se una verá y podrá editar solo esta lista de
+                      compras.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleCopyInviteCode}
+                      className="ledger-btn-secondary h-10 px-3.5 rounded-lg text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedCode ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-[var(--positive)]" />
+                          <span>¡Código copiado!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                          <span>Copiar código</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleCopyInviteWhatsApp}
+                      className="ledger-btn-primary h-10 px-3.5 rounded-lg text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedInviteMsg ? (
+                        <>
+                          <Check className="w-3.5 h-3.5" />
+                          <span>¡Invitación copiada!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Share2 className="w-3.5 h-3.5" />
+                          <span>Copiar para WhatsApp</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {activeFamily.myRole === "owner" && (
+                    <div className="pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 text-xs">
+                      <span className="text-[var(--ink-muted)]">
+                        ¿Querés invalidar el código anterior?
+                      </span>
+                      <button
+                        type="button"
+                        disabled={manageBusy}
+                        onClick={handleRegenerateCode}
+                        className="inline-flex items-center gap-1 text-[var(--accent-text)] font-medium hover:underline cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw
+                          className={`w-3 h-3 ${manageBusy ? "animate-spin" : ""}`}
+                        />
+                        Generar otro
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  {/* Lista de integrantes */}
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+                      Integrantes
+                    </p>
+                    <div className="rounded-xl border border-[var(--border-hairline)] divide-y divide-[var(--border-hairline)] overflow-hidden">
+                      {activeFamily.members.map((m) => (
+                        <div
+                          key={m.id}
+                          className="px-3.5 py-2.5 flex items-center justify-between gap-2 bg-[var(--bg-canvas)]"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="w-7 h-7 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-text)] text-xs font-semibold flex items-center justify-center uppercase shrink-0">
+                              {m.member_name.slice(0, 2)}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-[var(--ink)] truncate">
+                                {m.member_name}
+                                {m.user_id === user?.id ? " (vos)" : ""}
+                              </p>
+                              <p className="text-[11px] text-[var(--ink-muted)]">
+                                {m.role === "owner"
+                                  ? "Administrador"
+                                  : "Integrante"}
+                              </p>
+                            </div>
+                          </div>
+
+                          {activeFamily.myRole === "owner" &&
+                            m.user_id !== user?.id && (
+                              <button
+                                type="button"
+                                disabled={manageBusy}
+                                onClick={() => handleRemoveMember(m.user_id)}
+                                title={`Quitar a ${m.member_name}`}
+                                className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--negative)] hover:bg-[var(--negative-soft)] transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                <UserMinus className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Renombrar familia (solo admin) */}
+                  {activeFamily.myRole === "owner" && (
+                    <form onSubmit={handleRenameFamily} className="space-y-2">
+                      <label
+                        htmlFor="rename-family"
+                        className="block text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]"
+                      >
+                        Nombre de la familia
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          id="rename-family"
+                          type="text"
+                          maxLength={80}
+                          value={renameDraft}
+                          onChange={(e) => setRenameDraft(e.target.value)}
+                          className="ledger-input flex-1 h-9 px-3 rounded-lg text-sm"
+                        />
+                        <button
+                          type="submit"
+                          disabled={manageBusy}
+                          className="ledger-btn-secondary h-9 px-3.5 rounded-lg text-xs cursor-pointer disabled:opacity-50"
+                        >
+                          Guardar
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {/* Salir de la familia */}
+                  <div className="pt-3 border-t border-[var(--border-hairline)]">
+                    {!confirmLeave ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmLeave(true)}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--negative)] hover:underline cursor-pointer"
+                      >
+                        <LogOut className="w-3.5 h-3.5" />
+                        Salir de {activeFamily.name}
+                      </button>
+                    ) : (
+                      <div className="rounded-lg bg-[var(--negative-soft)] border border-[var(--negative-border)] p-3 space-y-2.5">
+                        <p className="text-xs text-[var(--negative)] font-medium">
+                          {activeFamily.members.length === 1
+                            ? "Sos el único integrante: al salir se eliminará esta familia y su lista."
+                            : "Vas a dejar de ver la lista compartida de esta familia."}
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={manageBusy}
+                            onClick={handleLeaveFamily}
+                            className="px-3 py-1.5 rounded-md bg-[var(--negative)] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          >
+                            Confirmar salida
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmLeave(false)}
+                            className="px-3 py-1.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs text-[var(--ink)] cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </ViewTransition>
       )}
 
       {/* ============================================================
@@ -1146,7 +2079,9 @@ export default function ComprasPage() {
                     disabled={savingEdit}
                     className="ledger-btn-primary h-9 px-4 rounded-lg text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
-                    {savingEdit && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    {savingEdit && (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    )}
                     Guardar cambios
                   </button>
                 </div>

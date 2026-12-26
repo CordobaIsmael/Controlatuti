@@ -19,6 +19,9 @@ import type {
   Category,
   Currency,
   CurrencyView,
+  Family,
+  FamilyMember,
+  FamilyRole,
   FuelLog,
   QuickAddPreset,
   RecurringService,
@@ -93,6 +96,7 @@ interface FinanceContextValue {
   recurringServices: RecurringService[];
   servicePayments: ServicePayment[];
   budgets: Budget[];
+  families: Family[];
   shoppingItems: ShoppingItem[];
   // Quick-add & Receipt Scanner modal state
   quickAddOpen: boolean;
@@ -164,6 +168,7 @@ interface FinanceContextValue {
     estimated_price?: number | null;
     priority?: ShoppingPriority;
     notes?: string | null;
+    family_id?: string | null;
   }) => Promise<void>;
   updateShoppingItem: (
     id: string,
@@ -179,7 +184,16 @@ interface FinanceContextValue {
   ) => Promise<void>;
   toggleShoppingItem: (id: string) => Promise<void>;
   deleteShoppingItem: (id: string) => Promise<void>;
-  clearCheckedShoppingItems: (storeFilter?: string | null) => Promise<void>;
+  clearCheckedShoppingItems: (
+    storeFilter?: string | null,
+    familyId?: string | null
+  ) => Promise<void>;
+  createFamily: (name: string) => Promise<Family>;
+  joinFamilyByCode: (code: string) => Promise<Family>;
+  renameFamily: (familyId: string, name: string) => Promise<void>;
+  regenerateFamilyInviteCode: (familyId: string) => Promise<string>;
+  removeFamilyMember: (familyId: string, targetUserId: string) => Promise<void>;
+  leaveFamily: (familyId: string) => Promise<void>;
   updateSettings: (patch: Partial<UserSettings>) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -218,6 +232,10 @@ export function FinanceProvider({
   );
   const [servicePayments, setServicePayments] = useState<ServicePayment[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
+  const [rawFamilies, setRawFamilies] = useState<
+    Omit<Family, "members" | "myRole">[]
+  >([]);
+  const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
   const [shoppingItems, setShoppingItems] = useState<ShoppingItem[]>([]);
 
   const [quickAddOpen, setQuickAddOpen] = useState(false);
@@ -257,6 +275,8 @@ export function FinanceProvider({
           servicesRes,
           paymentsRes,
           budgetsRes,
+          familiesRes,
+          familyMembersRes,
           shoppingRes,
         ] = await Promise.all([
           supabase
@@ -301,9 +321,16 @@ export function FinanceProvider({
             .eq("user_id", authUser.id)
             .order("created_at", { ascending: true }),
           supabase
+            .from("families")
+            .select("*")
+            .order("created_at", { ascending: true }),
+          supabase
+            .from("family_members")
+            .select("*")
+            .order("joined_at", { ascending: true }),
+          supabase
             .from("shopping_items")
             .select("*")
-            .eq("user_id", authUser.id)
             .order("is_checked", { ascending: true })
             .order("created_at", { ascending: false }),
         ]);
@@ -367,10 +394,19 @@ export function FinanceProvider({
             }))
           );
         }
+        if (familiesRes.data) {
+          setRawFamilies(familiesRes.data);
+        }
+        if (familyMembersRes.data) {
+          setFamilyMembers(familyMembersRes.data as FamilyMember[]);
+        }
         if (shoppingRes.data) {
           setShoppingItems(
             shoppingRes.data.map((item) => ({
               ...item,
+              family_id: item.family_id ?? null,
+              added_by_name: item.added_by_name ?? null,
+              checked_by_name: item.checked_by_name ?? null,
               estimated_price:
                 item.estimated_price != null
                   ? Number(item.estimated_price)
@@ -963,6 +999,99 @@ export function FinanceProvider({
     [user, supabase, fetchAllData]
   );
 
+  const currentDisplayName = useMemo(() => {
+    return (
+      settings?.display_name?.trim() ||
+      (typeof user?.user_metadata?.display_name === "string"
+        ? user.user_metadata.display_name.trim()
+        : "") ||
+      user?.email?.split("@")[0] ||
+      "Integrante"
+    );
+  }, [settings, user]);
+
+  const families = useMemo<Family[]>(() => {
+    const membersByFamily = new Map<string, FamilyMember[]>();
+    for (const m of familyMembers) {
+      const list = membersByFamily.get(m.family_id);
+      if (list) list.push(m);
+      else membersByFamily.set(m.family_id, [m]);
+    }
+    return rawFamilies.map((fam) => {
+      const members = membersByFamily.get(fam.id) ?? [];
+      const me = members.find((m) => m.user_id === user?.id);
+      const myRole: FamilyRole = me?.role ?? "member";
+      return {
+        ...fam,
+        members,
+        myRole,
+      };
+    });
+  }, [rawFamilies, familyMembers, user]);
+
+  // Sincronización en tiempo real para listas de compras compartidas en familia
+  useEffect(() => {
+    if (!user || rawFamilies.length === 0) return;
+
+    const channel = supabase
+      .channel(`shopping-sync-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "shopping_items",
+        },
+        (payload) => {
+          if (payload.eventType === "DELETE") {
+            const oldId = (payload.old as { id?: string } | null)?.id;
+            if (oldId) {
+              setShoppingItems((prev) => prev.filter((i) => i.id !== oldId));
+            }
+            return;
+          }
+          const raw = payload.new as Record<string, unknown> | null;
+          if (!raw || typeof raw.id !== "string") return;
+          const normalized: ShoppingItem = {
+            id: raw.id,
+            user_id: String(raw.user_id ?? ""),
+            family_id:
+              typeof raw.family_id === "string" ? raw.family_id : null,
+            name: String(raw.name ?? ""),
+            quantity: String(raw.quantity ?? "1"),
+            store: String(raw.store ?? "chino"),
+            estimated_price:
+              raw.estimated_price != null ? Number(raw.estimated_price) : null,
+            priority: (raw.priority as ShoppingPriority) ?? "normal",
+            notes: typeof raw.notes === "string" ? raw.notes : null,
+            added_by_name:
+              typeof raw.added_by_name === "string" ? raw.added_by_name : null,
+            checked_by_name:
+              typeof raw.checked_by_name === "string"
+                ? raw.checked_by_name
+                : null,
+            is_checked: Boolean(raw.is_checked),
+            checked_at:
+              typeof raw.checked_at === "string" ? raw.checked_at : null,
+            created_at: String(raw.created_at ?? new Date().toISOString()),
+          };
+
+          setShoppingItems((prev) => {
+            const exists = prev.some((i) => i.id === normalized.id);
+            if (exists) {
+              return prev.map((i) => (i.id === normalized.id ? normalized : i));
+            }
+            return [normalized, ...prev];
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user, rawFamilies.length, supabase]);
+
   const addShoppingItem = useCallback(
     async (input: {
       name: string;
@@ -971,6 +1100,7 @@ export function FinanceProvider({
       estimated_price?: number | null;
       priority?: ShoppingPriority;
       notes?: string | null;
+      family_id?: string | null;
     }) => {
       if (!user) return;
       const cleanName = input.name.trim();
@@ -979,6 +1109,7 @@ export function FinanceProvider({
         .from("shopping_items")
         .insert({
           user_id: user.id,
+          family_id: input.family_id ?? null,
           name: cleanName,
           quantity: (input.quantity ?? "1").trim() || "1",
           store: (input.store ?? "chino").trim() || "chino",
@@ -988,6 +1119,7 @@ export function FinanceProvider({
               : null,
           priority: input.priority ?? "normal",
           notes: input.notes?.trim() || null,
+          added_by_name: currentDisplayName,
           is_checked: false,
         })
         .select("*")
@@ -996,13 +1128,20 @@ export function FinanceProvider({
       if (data) {
         const normalized: ShoppingItem = {
           ...data,
+          family_id: data.family_id ?? null,
+          added_by_name: data.added_by_name ?? null,
+          checked_by_name: data.checked_by_name ?? null,
           estimated_price:
             data.estimated_price != null ? Number(data.estimated_price) : null,
         };
-        setShoppingItems((prev) => [normalized, ...prev]);
+        setShoppingItems((prev) =>
+          prev.some((i) => i.id === normalized.id)
+            ? prev.map((i) => (i.id === normalized.id ? normalized : i))
+            : [normalized, ...prev]
+        );
       }
     },
-    [user, supabase]
+    [user, supabase, currentDisplayName]
   );
 
   const updateShoppingItem = useCallback(
@@ -1031,19 +1170,22 @@ export function FinanceProvider({
       if (patch.is_checked !== undefined) {
         payload.is_checked = patch.is_checked;
         payload.checked_at = patch.is_checked ? new Date().toISOString() : null;
+        payload.checked_by_name = patch.is_checked ? currentDisplayName : null;
       }
 
       const { data, error } = await supabase
         .from("shopping_items")
         .update(payload)
         .eq("id", id)
-        .eq("user_id", user.id)
         .select("*")
         .single();
       if (error) throw error;
       if (data) {
         const normalized: ShoppingItem = {
           ...data,
+          family_id: data.family_id ?? null,
+          added_by_name: data.added_by_name ?? null,
+          checked_by_name: data.checked_by_name ?? null,
           estimated_price:
             data.estimated_price != null ? Number(data.estimated_price) : null,
         };
@@ -1052,7 +1194,7 @@ export function FinanceProvider({
         );
       }
     },
-    [user, supabase]
+    [user, supabase, currentDisplayName]
   );
 
   const toggleShoppingItem = useCallback(
@@ -1062,20 +1204,29 @@ export function FinanceProvider({
       if (!target) return;
       const nextChecked = !target.is_checked;
       const nextCheckedAt = nextChecked ? new Date().toISOString() : null;
+      const nextCheckedBy = nextChecked ? currentDisplayName : null;
 
       setShoppingItems((prev) =>
         prev.map((item) =>
           item.id === id
-            ? { ...item, is_checked: nextChecked, checked_at: nextCheckedAt }
+            ? {
+                ...item,
+                is_checked: nextChecked,
+                checked_at: nextCheckedAt,
+                checked_by_name: nextCheckedBy,
+              }
             : item
         )
       );
 
       const { error } = await supabase
         .from("shopping_items")
-        .update({ is_checked: nextChecked, checked_at: nextCheckedAt })
-        .eq("id", id)
-        .eq("user_id", user.id);
+        .update({
+          is_checked: nextChecked,
+          checked_at: nextCheckedAt,
+          checked_by_name: nextCheckedBy,
+        })
+        .eq("id", id);
 
       if (error) {
         setShoppingItems((prev) =>
@@ -1084,7 +1235,7 @@ export function FinanceProvider({
         throw error;
       }
     },
-    [user, supabase, shoppingItems]
+    [user, supabase, shoppingItems, currentDisplayName]
   );
 
   const deleteShoppingItem = useCallback(
@@ -1095,8 +1246,7 @@ export function FinanceProvider({
       const { error } = await supabase
         .from("shopping_items")
         .delete()
-        .eq("id", id)
-        .eq("user_id", user.id);
+        .eq("id", id);
       if (error) {
         setShoppingItems(snapshot);
         throw error;
@@ -1106,12 +1256,14 @@ export function FinanceProvider({
   );
 
   const clearCheckedShoppingItems = useCallback(
-    async (storeFilter?: string | null) => {
+    async (storeFilter?: string | null, familyId?: string | null) => {
       if (!user) return;
+      const targetFamilyId = familyId ?? null;
       const snapshot = shoppingItems;
       setShoppingItems((prev) =>
         prev.filter((item) => {
           if (!item.is_checked) return true;
+          if ((item.family_id ?? null) !== targetFamilyId) return true;
           if (storeFilter && storeFilter !== "all") {
             return item.store !== storeFilter;
           }
@@ -1122,8 +1274,13 @@ export function FinanceProvider({
       let query = supabase
         .from("shopping_items")
         .delete()
-        .eq("user_id", user.id)
         .eq("is_checked", true);
+
+      if (targetFamilyId) {
+        query = query.eq("family_id", targetFamilyId);
+      } else {
+        query = query.is("family_id", null).eq("user_id", user.id);
+      }
 
       if (storeFilter && storeFilter !== "all") {
         query = query.eq("store", storeFilter);
@@ -1136,6 +1293,88 @@ export function FinanceProvider({
       }
     },
     [user, supabase, shoppingItems]
+  );
+
+  const createFamily = useCallback(
+    async (name: string): Promise<Family> => {
+      const { data, error } = await supabase.rpc("create_family", {
+        p_name: name.trim(),
+      });
+      if (error) throw new Error(error.message);
+      await fetchAllData(false);
+      const created = data as Omit<Family, "members" | "myRole">;
+      return {
+        ...created,
+        members: [],
+        myRole: "owner",
+      };
+    },
+    [supabase, fetchAllData]
+  );
+
+  const joinFamilyByCode = useCallback(
+    async (code: string): Promise<Family> => {
+      const { data, error } = await supabase.rpc("join_family_by_code", {
+        p_code: code.trim(),
+      });
+      if (error) throw new Error(error.message);
+      await fetchAllData(false);
+      const joined = data as Omit<Family, "members" | "myRole">;
+      return {
+        ...joined,
+        members: [],
+        myRole: "member",
+      };
+    },
+    [supabase, fetchAllData]
+  );
+
+  const renameFamily = useCallback(
+    async (familyId: string, name: string) => {
+      const { error } = await supabase.rpc("rename_family", {
+        p_family_id: familyId,
+        p_name: name.trim(),
+      });
+      if (error) throw new Error(error.message);
+      await fetchAllData(false);
+    },
+    [supabase, fetchAllData]
+  );
+
+  const regenerateFamilyInviteCode = useCallback(
+    async (familyId: string): Promise<string> => {
+      const { data, error } = await supabase.rpc(
+        "regenerate_family_invite_code",
+        { p_family_id: familyId }
+      );
+      if (error) throw new Error(error.message);
+      await fetchAllData(false);
+      return String(data);
+    },
+    [supabase, fetchAllData]
+  );
+
+  const removeFamilyMember = useCallback(
+    async (familyId: string, targetUserId: string) => {
+      const { error } = await supabase.rpc("remove_family_member", {
+        p_family_id: familyId,
+        p_target_user_id: targetUserId,
+      });
+      if (error) throw new Error(error.message);
+      await fetchAllData(false);
+    },
+    [supabase, fetchAllData]
+  );
+
+  const leaveFamily = useCallback(
+    async (familyId: string) => {
+      const { error } = await supabase.rpc("leave_family", {
+        p_family_id: familyId,
+      });
+      if (error) throw new Error(error.message);
+      await fetchAllData(false);
+    },
+    [supabase, fetchAllData]
   );
 
   const updateSettings = useCallback(
@@ -1180,6 +1419,7 @@ export function FinanceProvider({
       recurringServices: hydratedServices,
       servicePayments: hydratedPayments,
       budgets: hydratedBudgets,
+      families,
       shoppingItems,
       quickAddOpen,
       quickAddPreset,
@@ -1210,6 +1450,12 @@ export function FinanceProvider({
       toggleShoppingItem,
       deleteShoppingItem,
       clearCheckedShoppingItems,
+      createFamily,
+      joinFamilyByCode,
+      renameFamily,
+      regenerateFamilyInviteCode,
+      removeFamilyMember,
+      leaveFamily,
       updateSettings,
       signOut,
     }),
@@ -1228,6 +1474,7 @@ export function FinanceProvider({
       hydratedServices,
       hydratedPayments,
       hydratedBudgets,
+      families,
       shoppingItems,
       quickAddOpen,
       quickAddPreset,
@@ -1258,6 +1505,12 @@ export function FinanceProvider({
       toggleShoppingItem,
       deleteShoppingItem,
       clearCheckedShoppingItems,
+      createFamily,
+      joinFamilyByCode,
+      renameFamily,
+      regenerateFamilyInviteCode,
+      removeFamilyMember,
+      leaveFamily,
       updateSettings,
       signOut,
     ]

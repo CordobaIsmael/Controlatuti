@@ -4,6 +4,7 @@ import { startTransition, Suspense, useState, ViewTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { getSafeRedirectPath } from "@/lib/security";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   AlertCircle,
@@ -58,6 +59,10 @@ function LoginPageContent() {
 
     try {
       const supabase = createClient();
+      const nextTarget = getSafeRedirectPath(
+        searchParams.get("next"),
+        window.location.origin
+      );
 
       if (mode === "login") {
         const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -72,19 +77,23 @@ function LoginPageContent() {
           );
           return;
         }
-        router.push("/");
+        router.push(nextTarget);
         router.refresh();
       } else {
         if (password.length < 6) {
           setError("La contraseña debe tener al menos 6 caracteres.");
           return;
         }
+        const callbackUrl = new URL("/auth/callback", window.location.origin);
+        if (nextTarget !== "/") {
+          callbackUrl.searchParams.set("next", nextTarget);
+        }
         const { data, error: signUpError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
             data: { display_name: displayName.trim() || null },
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
+            emailRedirectTo: callbackUrl.toString(),
           },
         });
 
@@ -100,7 +109,7 @@ function LoginPageContent() {
               .update({ display_name: displayName.trim() })
               .eq("user_id", data.user.id);
           }
-          router.push("/");
+          router.push(nextTarget);
           router.refresh();
         } else {
           setSuccessMsg(

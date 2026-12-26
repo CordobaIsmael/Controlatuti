@@ -1,10 +1,12 @@
 @import "tailwindcss";
 
 /* ============================================================================
-   ControlaTuti | Papel & Tinta (Editorial Financiero Diurno)
-   Ver DESIGN.md para tokens, contraste WCAG AA+ y reglas anti-AI.
+   ControlaTuti | Papel & Tinta (Modo Día + Modo Nocturno + Automático)
+   - Modo Día (07:00–19:59): Papel mineral editorial + verde pino
+   - Modo Nocturno (20:00–06:59): Pizarra mineral obsidiana + verde pino luminoso
    ============================================================================ */
-:root {
+:root,
+html[data-theme="light"] {
   color-scheme: light;
 
   /* Papel mineral editorial y capas neutras */
@@ -13,12 +15,13 @@
   --bg-surface: #ffffff;
   --bg-subtle: #eff1ee;
   --bg-hover: #e7eae5;
+  --bg-rail-hover: #e1e5df;
 
   /* Filetes hairline (elevacion declarada una sola vez) */
   --border-hairline: #dce0da;
   --border-strong: #c5cbc3;
 
-  /* Tinta (contraste AA+ sobre #F6F4EF y #FFFFFF) */
+  /* Tinta (contraste AA+ sobre #F5F6F4 y #FFFFFF) */
   --ink: #16181a;
   --ink-secondary: #4b5259;
   --ink-muted: #5d646c;
@@ -34,18 +37,80 @@
   /* Semanticos afinados a papel diurno */
   --positive: #166534;
   --positive-soft: #e8f4ec;
+  --positive-hover: #d8ecdf;
   --positive-border: #c1e2cc;
 
   --negative: #b42318;
   --negative-soft: #fdecec;
+  --negative-hover: #f9dada;
   --negative-border: #f5c6c4;
 
   --warning: #9a5b06;
   --warning-soft: #fef5e4;
   --warning-border: #f0d7a8;
 
+  /* Graficos, modales y superficies auxiliares */
+  --bar-muted: #d2d7d0;
+  --bar-muted-hover: #b2b9b0;
+  --backdrop: rgba(22, 24, 26, 0.45);
+  --scan-overlay: rgba(246, 244, 239, 0.55);
+  --modal-shadow: 0 24px 48px -16px rgba(22, 24, 26, 0.22);
+  --footer-bg: #16513e;
+
   /* Curva de movimiento de interfaz */
   --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Pizarra mineral nocturna (60% dominante + 30% superficies elevadas) */
+  --bg-canvas: #0f1311;
+  --bg-rail: #151a18;
+  --bg-surface: #1b221f;
+  --bg-subtle: #141a17;
+  --bg-hover: #242e29;
+  --bg-rail-hover: #212a26;
+
+  /* Filetes hairline nocturnos */
+  --border-hairline: #28332e;
+  --border-strong: #394840;
+
+  /* Tinta nocturna (WCAG AA+ sobre #0F1311 y #1B221F) */
+  --ink: #eef2ef;
+  --ink-secondary: #aab6b0;
+  --ink-muted: #84938c;
+
+  /* Acento unico: Verde pino luminoso (10% acento nocturno) */
+  --accent: #38a178;
+  --accent-hover: #47b589;
+  --accent-ink: #07150f;
+  --accent-soft: rgba(56, 161, 120, 0.16);
+  --accent-border: rgba(56, 161, 120, 0.36);
+  --accent-text: #56c99b;
+
+  /* Semanticos afinados a superficie nocturna */
+  --positive: #4ade80;
+  --positive-soft: rgba(74, 222, 128, 0.12);
+  --positive-hover: rgba(74, 222, 128, 0.2);
+  --positive-border: rgba(74, 222, 128, 0.28);
+
+  --negative: #f87171;
+  --negative-soft: rgba(248, 113, 113, 0.13);
+  --negative-hover: rgba(248, 113, 113, 0.22);
+  --negative-border: rgba(248, 113, 113, 0.3);
+
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.13);
+  --warning-border: rgba(251, 191, 36, 0.3);
+
+  /* Graficos, modales y superficies auxiliares */
+  --bar-muted: #2f3b35;
+  --bar-muted-hover: #43544b;
+  --backdrop: rgba(5, 8, 7, 0.72);
+  --scan-overlay: rgba(15, 19, 17, 0.62);
+  --modal-shadow: 0 28px 56px -16px rgba(0, 0, 0, 0.65);
+  --footer-bg: #113a2c;
 }
 
 @theme inline {
@@ -63,6 +128,7 @@
 html {
   background-color: var(--bg-canvas);
   color: var(--ink);
+  transition: background-color 220ms var(--ease-ui), color 220ms var(--ease-ui);
 }
 
 body {
@@ -70,6 +136,7 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
   caret-color: var(--accent);
+  transition: background-color 220ms var(--ease-ui), color 220ms var(--ease-ui);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -103,12 +170,14 @@ p {
 .ledger-panel {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
+  transition: background-color 220ms var(--ease-ui), border-color 220ms var(--ease-ui);
 }
 
 /* Superficie destacada en papel teñido suave */
 .ledger-panel-tinted {
   background-color: var(--bg-rail);
   border: 1px solid var(--border-hairline);
+  transition: background-color 220ms var(--ease-ui), border-color 220ms var(--ease-ui);
 }
 
 /* Boton primario: acento pino editorial */
@@ -128,7 +197,7 @@ p {
   transform: translateY(1px);
 }
 
-/* Boton secundario: papel blanco con borde hairline */
+/* Boton secundario: papel/pizarra con borde hairline */
 .ledger-btn-secondary {
   background-color: var(--bg-surface);
   color: var(--ink);
@@ -187,12 +256,12 @@ p {
   background-color: var(--bg-surface);
   color: var(--ink);
   border: 1px solid var(--border-hairline);
-  box-shadow: 0 24px 48px -16px rgba(22, 24, 26, 0.22);
+  box-shadow: var(--modal-shadow);
 }
 
 select option {
-  background-color: #ffffff;
-  color: #16181a;
+  background-color: var(--bg-surface);
+  color: var(--ink);
 }
 
 /* Enlaces con subrayado afinado */

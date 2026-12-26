@@ -54,7 +54,7 @@ export function ActivityColumnChart({
                   className={`w-full max-w-[34px] rounded-t-[4px] transition-colors ${
                     isActive
                       ? "bg-[var(--accent)]"
-                      : "bg-[#D2D7D0] group-hover:bg-[#B2B9B0]"
+                      : "bg-[var(--bar-muted)] group-hover:bg-[var(--bar-muted-hover)]"
                   }`}
                   style={{ height: `${heightPct}%` }}
                 />

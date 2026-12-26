@@ -368,7 +368,7 @@ function QuickAddModalForm({
       : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#16181a]/45 p-0 sm:p-4 modal-crossfade-enter">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--backdrop)] p-0 sm:p-4 modal-crossfade-enter">
       <div className="ledger-modal w-full sm:max-w-xl rounded-t-xl sm:rounded-xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Cabecera */}
         <div className="flex items-center justify-between gap-3 px-6 py-3.5 border-b border-[var(--border-hairline)]">
@@ -820,7 +820,7 @@ function QuickAddModalForm({
                   type="button"
                   disabled={deleting}
                   onClick={() => handleDelete(false)}
-                  className="px-3.5 py-2 rounded-lg bg-[var(--negative-soft)] hover:bg-[#F9DADA] border border-[var(--negative-border)] text-[var(--negative)] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-3.5 py-2 rounded-lg bg-[var(--negative-soft)] hover:bg-[var(--negative-hover)] border border-[var(--negative-border)] text-[var(--negative)] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
                   Eliminar

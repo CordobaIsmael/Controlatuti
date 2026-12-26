@@ -4,6 +4,7 @@ import {
   IBM_Plex_Sans,
   Newsreader,
 } from "next/font/google";
+import { ThemeProvider } from "@/context/ThemeContext";
 import "./globals.css";
 
 const ibmPlexSans = IBM_Plex_Sans({
@@ -36,6 +37,8 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var k="controlatuti_theme";var m=localStorage.getItem(k)||"auto";var h=new Date().getHours();var r=m==="light"||m==="dark"?m:(h>=7&&h<20?"light":"dark");document.documentElement.dataset.theme=r;document.documentElement.style.colorScheme=r;}catch(e){document.documentElement.dataset.theme="light";}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -44,9 +47,15 @@ export default function RootLayout({
   return (
     <html
       lang="es"
+      suppressHydrationWarning
       className={`${ibmPlexSans.variable} ${newsreader.variable} ${ibmPlexMono.variable} h-full`}
     >
-      <body className="min-h-full antialiased">{children}</body>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-full antialiased">
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
     </html>
   );
 }

@@ -4,6 +4,7 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   AlertCircle,
   CheckCircle2,
@@ -125,16 +126,17 @@ function LoginPageContent() {
         >
           ControlaTuti
         </Link>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <Link
             href="/landing"
             className="text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)]"
           >
             Ver presentación
           </Link>
-          <span className="font-mono text-xs text-[var(--ink-muted)]">
+          <span className="hidden sm:inline font-mono text-xs text-[var(--ink-muted)]">
             ARS · USD
           </span>
+          <ThemeToggle />
         </div>
       </header>
 

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { formatCurrency, toDisplayAmount } from "@/lib/format";
 import { LedgerProgressBar } from "@/components/EditorialCharts";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import type { Currency, CurrencyView } from "@/types/database";
 import {
   CHAPTERS,
@@ -376,25 +377,27 @@ export function LandingExperience() {
       {/* ====================================================================
           CABECERA MOVIL / TABLET (< xl): compacta y editorial, sin clutter
           ==================================================================== */}
-      <header className="xl:hidden sticky top-0 z-40 bg-[var(--bg-canvas)] border-b border-[var(--border-hairline)] px-5 h-14 flex items-center justify-between gap-3">
+      <header className="xl:hidden sticky top-0 z-40 bg-[var(--bg-canvas)] border-b border-[var(--border-hairline)] px-4 sm:px-5 h-14 flex items-center justify-between gap-2">
         <a
           href="#portada"
-          className="font-editorial text-xl font-medium tracking-[-0.02em] text-[var(--ink)]"
+          className="font-editorial text-xl font-medium tracking-[-0.02em] text-[var(--ink)] shrink-0"
         >
           ControlaTuti
         </a>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 shrink-0">
+          <ThemeToggle />
           <Link
             href="/login"
-            className="text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)]"
+            className="text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)] whitespace-nowrap"
           >
             Ingresar
           </Link>
           <Link
             href="/login?mode=signup"
-            className="ledger-btn-primary px-3.5 py-2 rounded-lg text-xs"
+            className="ledger-btn-primary px-3 py-2 rounded-lg text-xs whitespace-nowrap"
           >
-            Crear mi cuenta
+            <span className="hidden sm:inline">Crear mi cuenta</span>
+            <span className="sm:hidden">Crear cuenta</span>
           </Link>
         </div>
       </header>
@@ -503,20 +506,23 @@ export function LandingExperience() {
             </div>
           </div>
 
-          {/* Acción única en el pie del folio */}
-          <div className="pt-5 border-t border-[var(--border-hairline)] space-y-2.5">
-            <Link
-              href="/login?mode=signup"
-              className="ledger-btn-primary w-full py-2.5 px-4 rounded-lg text-xs text-center block"
-            >
-              Crear mi cuenta
-            </Link>
-            <Link
-              href="/login"
-              className="block text-center text-xs text-[var(--ink-secondary)] hover:text-[var(--ink)] py-1"
-            >
-              Ya tengo cuenta
-            </Link>
+          {/* Apariencia + acción única en el pie del folio */}
+          <div className="pt-5 border-t border-[var(--border-hairline)] space-y-3">
+            <ThemeToggle variant="segmented" />
+            <div className="space-y-2">
+              <Link
+                href="/login?mode=signup"
+                className="ledger-btn-primary w-full py-2.5 px-4 rounded-lg text-xs text-center block"
+              >
+                Crear mi cuenta
+              </Link>
+              <Link
+                href="/login"
+                className="block text-center text-xs text-[var(--ink-secondary)] hover:text-[var(--ink)] py-1"
+              >
+                Ya tengo cuenta
+              </Link>
+            </div>
           </div>
         </aside>
 
@@ -580,7 +586,7 @@ export function LandingExperience() {
                         {formatCurrency(balance, displayCurrency)}
                       </p>
                     </div>
-                    <span className="font-mono text-xs text-[var(--accent-text)] bg-[var(--accent-soft)] border border-[var(--accent-border)] px-2 py-0.5 rounded-md tabular-nums">
+                    <span className="font-mono text-xs text-[var(--accent-text)] bg-[var(--accent-soft)] border border-[var(--accent-border)] px-2 py-0.5 rounded-md tabular-nums whitespace-nowrap shrink-0">
                       Ahorro {Math.round(savingsRate)}%
                     </span>
                   </div>
@@ -834,7 +840,7 @@ export function LandingExperience() {
                           y1={y}
                           x2="500"
                           y2={y}
-                          stroke="#dce0da"
+                          stroke="var(--border-hairline)"
                           strokeDasharray="3 4"
                         />
                       ))}
@@ -844,7 +850,7 @@ export function LandingExperience() {
                         ref={fuelPathRef}
                         d={fuelPathD}
                         fill="none"
-                        stroke="#16513e"
+                        stroke="var(--accent)"
                         strokeWidth="2.5"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -857,8 +863,8 @@ export function LandingExperience() {
                             cx={pt.x}
                             cy={pt.y}
                             r="4"
-                            fill="#ffffff"
-                            stroke="#16513e"
+                            fill="var(--bg-surface)"
+                            stroke="var(--accent)"
                             strokeWidth="2"
                           />
                           <text
@@ -866,7 +872,7 @@ export function LandingExperience() {
                             y="188"
                             textAnchor="middle"
                             fontSize="11"
-                            fill="#5d646c"
+                            fill="var(--ink-muted)"
                           >
                             {pt.label}
                           </text>
@@ -1402,7 +1408,7 @@ export function LandingExperience() {
           {/* ================================================================
               CIERRE COLOFON EDITORIAL (Corte firme sobre verde pino)
               ================================================================ */}
-          <footer className="bg-[var(--accent)] text-[#F5F6F4]">
+          <footer className="bg-[var(--footer-bg)] text-[#F5F6F4]">
             <div className="max-w-[1060px] mx-auto px-5 sm:px-10 py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
               <div className="lg:col-span-8 space-y-4">
                 <p className="font-mono text-xs text-[#C7DDD4]">

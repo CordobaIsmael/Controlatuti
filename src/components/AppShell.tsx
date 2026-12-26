@@ -21,6 +21,7 @@ import { useFinance } from "@/context/FinanceContext";
 import { formatMonthLabel, shiftMonthYear } from "@/lib/format";
 import { QuickAddModal } from "@/components/QuickAddModal";
 import { ReceiptScannerModal } from "@/components/ReceiptScannerModal";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import type { CurrencyView } from "@/types/database";
 
 const PAGE_TITLES: Record<string, string> = {
@@ -124,7 +125,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-[14px] transition-colors ${
                   active
                     ? "bg-[var(--bg-surface)] text-[var(--accent-text)] font-semibold border border-[var(--border-hairline)]"
-                    : "text-[var(--ink-secondary)] font-medium hover:bg-[#E1E5DF] hover:text-[var(--ink)] border border-transparent"
+                    : "text-[var(--ink-secondary)] font-medium hover:bg-[var(--bg-rail-hover)] hover:text-[var(--ink)] border border-transparent"
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
@@ -150,8 +151,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        {/* Pie de barra lateral: cotización + usuario */}
+        {/* Pie de barra lateral: apariencia + cotización + usuario */}
         <div className="p-3 border-t border-[var(--border-hairline)] space-y-2.5">
+          <ThemeToggle variant="segmented" />
+
           <div className="px-3 py-2 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)] flex items-center justify-between text-xs">
             <span className="text-[var(--ink-muted)]">Dólar ref.</span>
             <Link
@@ -204,6 +207,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
 
           <div className="flex items-center gap-1.5">
+            <ThemeToggle />
             <button
               type="button"
               onClick={cycleCurrency}

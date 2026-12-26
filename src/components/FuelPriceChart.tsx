@@ -25,44 +25,44 @@ export function FuelPriceChart({
           <CartesianGrid
             strokeDasharray="3 3"
             vertical={false}
-            stroke="#dce0da"
+            stroke="var(--border-hairline)"
           />
           <XAxis
             dataKey="date"
             axisLine={false}
             tickLine={false}
-            tick={{ fontSize: 11, fill: "#5d646c" }}
+            tick={{ fontSize: 11, fill: "var(--ink-muted)" }}
           />
           <YAxis
             axisLine={false}
             tickLine={false}
-            tick={{ fontSize: 11, fill: "#5d646c" }}
+            tick={{ fontSize: 11, fill: "var(--ink-muted)" }}
             tickFormatter={(v) => `$ ${v}`}
           />
           <Tooltip
             formatter={(value) => [`$ ${value} / L`, "Precio"]}
             contentStyle={{
               borderRadius: "8px",
-              backgroundColor: "#ffffff",
-              border: "1px solid #dce0da",
-              color: "#16181a",
+              backgroundColor: "var(--bg-surface)",
+              border: "1px solid var(--border-hairline)",
+              color: "var(--ink)",
               fontSize: "12px",
             }}
-            labelStyle={{ color: "#5d646c" }}
-            itemStyle={{ color: "#144937", fontWeight: 600 }}
+            labelStyle={{ color: "var(--ink-muted)" }}
+            itemStyle={{ color: "var(--accent-text)", fontWeight: 600 }}
           />
           <Line
             type="monotone"
             dataKey="precio"
-            stroke="#16513e"
+            stroke="var(--accent)"
             strokeWidth={2.25}
             dot={{
               r: 3.5,
-              fill: "#ffffff",
-              stroke: "#16513e",
+              fill: "var(--bg-surface)",
+              stroke: "var(--accent)",
               strokeWidth: 2,
             }}
-            activeDot={{ r: 5.5, fill: "#16513e" }}
+            activeDot={{ r: 5.5, fill: "var(--accent)" }}
           />
         </LineChart>
       </ResponsiveContainer>

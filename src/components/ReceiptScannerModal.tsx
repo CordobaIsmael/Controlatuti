@@ -344,7 +344,7 @@ function ReceiptScannerBody({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#16181a]/45 p-0 sm:p-4 modal-crossfade-enter">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--backdrop)] p-0 sm:p-4 modal-crossfade-enter">
       <div className="ledger-modal w-full sm:max-w-xl rounded-t-xl sm:rounded-xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Cabecera */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-hairline)]">
@@ -491,14 +491,14 @@ function ReceiptScannerBody({
           {scanning && (
             <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-6 flex flex-col items-center text-center gap-4">
               {previewUrl ? (
-                <div className="relative w-36 h-44 rounded-lg overflow-hidden border border-[var(--border-hairline)] bg-white">
+                <div className="relative w-36 h-44 rounded-lg overflow-hidden border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={previewUrl}
                     alt="Vista previa del comprobante"
                     className="w-full h-full object-cover opacity-60"
                   />
-                  <div className="absolute inset-0 bg-[#f6f4ef]/55 flex items-center justify-center">
+                  <div className="absolute inset-0 bg-[var(--scan-overlay)] flex items-center justify-center">
                     <Loader2 className="w-7 h-7 text-[var(--accent)] animate-spin" />
                   </div>
                 </div>
@@ -716,7 +716,7 @@ function ReceiptScannerBody({
                       type="button"
                       disabled={undoing}
                       onClick={handleUndoAutoSave}
-                      className="px-3.5 py-2 rounded-lg bg-[var(--negative-soft)] hover:bg-[#F9DADA] border border-[var(--negative-border)] text-[var(--negative)] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-3.5 py-2 rounded-lg bg-[var(--negative-soft)] hover:bg-[var(--negative-hover)] border border-[var(--negative-border)] text-[var(--negative)] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       {undoing ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />

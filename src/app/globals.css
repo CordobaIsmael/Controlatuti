@@ -279,35 +279,52 @@ select option {
 }
 
 /* ============================================================================
-   View Transitions API — Crossfade suave nativo (React 19.3 / Next.js 16)
+   View Transitions API — Crossfade editorial limpio (React 19.3 / Next.js 16)
    ============================================================================ */
 ::view-transition {
   pointer-events: none;
 }
 
-/* Mantener la barra lateral y la barra movil fijas sin parpadeo */
-::view-transition-group(app-sidebar),
-::view-transition-group(app-mobile-nav) {
+/* Mantener la barra lateral y la barra movil fijas durante navegacion de rutas */
+html:not(.theme-crossfading)::view-transition-group(app-sidebar),
+html:not(.theme-crossfading)::view-transition-group(app-mobile-nav) {
   animation: none;
   z-index: 40;
 }
 
-::view-transition-old(app-sidebar),
-::view-transition-old(app-mobile-nav) {
+html:not(.theme-crossfading)::view-transition-old(app-sidebar),
+html:not(.theme-crossfading)::view-transition-old(app-mobile-nav) {
   display: none;
 }
 
-::view-transition-new(app-sidebar),
-::view-transition-new(app-mobile-nav) {
+html:not(.theme-crossfading)::view-transition-new(app-sidebar),
+html:not(.theme-crossfading)::view-transition-new(app-mobile-nav) {
   animation: none;
 }
 
-/* Evitar estiramiento al cruzar vistas con distinta altura */
+/* Crossfade unificado de fotograma completo al cambiar Modo Día <-> Nocturno */
+html.theme-crossfading::view-transition-old(root),
+html.theme-crossfading::view-transition-old(app-sidebar),
+html.theme-crossfading::view-transition-old(app-mobile-nav) {
+  animation: vt-theme-out 300ms var(--ease-ui) both;
+}
+
+html.theme-crossfading::view-transition-new(root),
+html.theme-crossfading::view-transition-new(app-sidebar),
+html.theme-crossfading::view-transition-new(app-mobile-nav) {
+  animation: vt-theme-in 300ms var(--ease-ui) both;
+}
+
+/* Evitar estiramiento al cruzar vistas o pestañas con distinta altura */
 ::view-transition-group(page-content),
 ::view-transition-group(page-title),
 ::view-transition-group(quick-add-body),
-::view-transition-group(landing-specimen) {
-  animation-duration: 360ms;
+::view-transition-group(landing-specimen),
+::view-transition-group(dashboard-activity),
+::view-transition-group(dashboard-breakdown),
+::view-transition-group(movimientos-list),
+::view-transition-group(auth-form) {
+  animation-duration: 280ms;
   animation-timing-function: var(--ease-ui);
 }
 
@@ -316,66 +333,106 @@ select option {
 ::view-transition-old(quick-add-body),
 ::view-transition-new(quick-add-body),
 ::view-transition-old(landing-specimen),
-::view-transition-new(landing-specimen) {
+::view-transition-new(landing-specimen),
+::view-transition-old(dashboard-activity),
+::view-transition-new(dashboard-activity),
+::view-transition-old(dashboard-breakdown),
+::view-transition-new(dashboard-breakdown),
+::view-transition-old(movimientos-list),
+::view-transition-new(movimientos-list),
+::view-transition-old(auth-form),
+::view-transition-new(auth-form) {
   height: auto;
   overflow: clip;
   object-fit: none;
   object-position: top;
 }
 
-/* Crossfade simultaneo visible para pestañas, mes/moneda, Chat<->Manual y Landing */
+/* Crossfade editorial limpio (opacidad pura + micro-asentamiento nitido) */
 ::view-transition-old(page-content),
 ::view-transition-old(page-title),
 ::view-transition-old(quick-add-body),
 ::view-transition-old(landing-specimen),
+::view-transition-old(dashboard-activity),
+::view-transition-old(dashboard-breakdown),
+::view-transition-old(movimientos-list),
+::view-transition-old(auth-form),
 ::view-transition-old(.vt-crossfade) {
-  animation: vt-fade-out 320ms var(--ease-ui) both;
+  animation: vt-fade-out 240ms var(--ease-ui) both;
 }
 
 ::view-transition-new(page-content),
 ::view-transition-new(page-title),
 ::view-transition-new(quick-add-body),
 ::view-transition-new(landing-specimen),
+::view-transition-new(dashboard-activity),
+::view-transition-new(dashboard-breakdown),
+::view-transition-new(movimientos-list),
+::view-transition-new(auth-form),
 ::view-transition-new(.vt-crossfade) {
-  animation: vt-fade-in 380ms var(--ease-ui) both;
+  animation: vt-fade-in 280ms var(--ease-ui) both;
 }
 
 /* Crossfade para apertura y cierre de modales */
 ::view-transition-old(quick-add-modal),
 ::view-transition-old(receipt-scanner-modal),
+::view-transition-old(service-modal),
+::view-transition-old(pay-modal),
+::view-transition-old(budget-modal),
+::view-transition-old(account-modal),
+::view-transition-old(category-modal),
 ::view-transition-old(.vt-modal) {
-  animation: vt-modal-out 220ms var(--ease-ui) both;
+  animation: vt-modal-out 180ms var(--ease-ui) both;
 }
 
 ::view-transition-new(quick-add-modal),
 ::view-transition-new(receipt-scanner-modal),
+::view-transition-new(service-modal),
+::view-transition-new(pay-modal),
+::view-transition-new(budget-modal),
+::view-transition-new(account-modal),
+::view-transition-new(category-modal),
 ::view-transition-new(.vt-modal) {
-  animation: vt-modal-in 280ms var(--ease-ui) both;
+  animation: vt-modal-in 220ms var(--ease-ui) both;
+}
+
+@keyframes vt-theme-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-theme-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes vt-fade-out {
   from {
     opacity: 1;
-    filter: blur(0px);
-    transform: scale(1) translateY(0);
+    transform: translateY(0);
   }
   to {
     opacity: 0;
-    filter: blur(4px);
-    transform: scale(0.992) translateY(-4px);
+    transform: translateY(-2px);
   }
 }
 
 @keyframes vt-fade-in {
   from {
     opacity: 0;
-    filter: blur(4px);
-    transform: scale(1.008) translateY(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
-    filter: blur(0px);
-    transform: scale(1) translateY(0);
+    transform: translateY(0);
   }
 }
 
@@ -386,14 +443,14 @@ select option {
   }
   to {
     opacity: 0;
-    transform: scale(0.98);
+    transform: scale(0.985);
   }
 }
 
 @keyframes vt-modal-in {
   from {
     opacity: 0;
-    transform: scale(0.98);
+    transform: scale(0.985);
   }
   to {
     opacity: 1;
@@ -401,13 +458,13 @@ select option {
   }
 }
 
-/* Fallback CSS visible para navegadores o transiciones sin View Transitions API */
+/* Fallback CSS limpio para navegadores sin View Transitions API */
 .crossfade-enter {
-  animation: vt-fade-in 360ms var(--ease-ui) both;
+  animation: vt-fade-in 260ms var(--ease-ui) both;
 }
 
 .modal-crossfade-enter {
-  animation: vt-modal-in 260ms var(--ease-ui) both;
+  animation: vt-modal-in 220ms var(--ease-ui) both;
 }
 
 /* Respeta preferencia de movimiento reducido */

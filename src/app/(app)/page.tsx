@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { startTransition, useMemo, useState, ViewTransition } from "react";
 import Link from "next/link";
 import {
   ArrowDownRight,
@@ -598,7 +598,7 @@ export default function DashboardPage() {
               <div className="inline-flex rounded-lg bg-[var(--bg-rail)] border border-[var(--border-hairline)] p-0.5 text-xs font-medium">
                 <button
                   type="button"
-                  onClick={() => setActivityMode("expense")}
+                  onClick={() => startTransition(() => setActivityMode("expense"))}
                   className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
                     activityMode === "expense"
                       ? "bg-[var(--bg-surface)] text-[var(--ink)] font-semibold border border-[var(--border-hairline)]"
@@ -609,7 +609,7 @@ export default function DashboardPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActivityMode("income")}
+                  onClick={() => startTransition(() => setActivityMode("income"))}
                   className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
                     activityMode === "income"
                       ? "bg-[var(--bg-surface)] text-[var(--ink)] font-semibold border border-[var(--border-hairline)]"
@@ -621,12 +621,23 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <ActivityColumnChart
-              data={chartData}
-              activeIndex={selectedBarIdx}
-              onSelect={setSelectedBarIdx}
-              formatValue={(v) => formatCurrency(v, displayCurrency, true)}
-            />
+            <ViewTransition
+              key={activityMode}
+              name="dashboard-activity"
+              enter="vt-crossfade"
+              exit="vt-crossfade"
+              share="vt-crossfade"
+              update="vt-crossfade"
+            >
+              <div className="crossfade-enter">
+                <ActivityColumnChart
+                  data={chartData}
+                  activeIndex={selectedBarIdx}
+                  onSelect={setSelectedBarIdx}
+                  formatValue={(v) => formatCurrency(v, displayCurrency, true)}
+                />
+              </div>
+            </ViewTransition>
           </div>
 
           {/* Rubros y Presupuestos */}
@@ -648,7 +659,9 @@ export default function DashboardPage() {
               <div className="inline-flex rounded-lg bg-[var(--bg-rail)] border border-[var(--border-hairline)] p-0.5 text-xs font-medium">
                 <button
                   type="button"
-                  onClick={() => setBreakdownTab("categories")}
+                  onClick={() =>
+                    startTransition(() => setBreakdownTab("categories"))
+                  }
                   className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
                     breakdownTab === "categories"
                       ? "bg-[var(--bg-surface)] text-[var(--ink)] font-semibold border border-[var(--border-hairline)]"
@@ -659,7 +672,9 @@ export default function DashboardPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setBreakdownTab("budgets")}
+                  onClick={() =>
+                    startTransition(() => setBreakdownTab("budgets"))
+                  }
                   className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
                     breakdownTab === "budgets"
                       ? "bg-[var(--bg-surface)] text-[var(--ink)] font-semibold border border-[var(--border-hairline)]"
@@ -671,73 +686,96 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {breakdownTab === "categories" ? (
-              categoryBreakdown.length === 0 ? (
-                <p className="text-xs text-[var(--ink-muted)] py-6 text-center">
-                  Cargá tus primeros gastos del mes para ver el desglose por
-                  rubro.
-                </p>
-              ) : (
-                <div className="space-y-3.5">
-                  {categoryBreakdown.slice(0, 6).map((cat) => {
-                    const pct =
-                      totalExpense > 0 ? (cat.total / totalExpense) * 100 : 0;
-                    return (
-                      <div key={cat.id} className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-[var(--ink)] truncate">
-                            {cat.name}
-                          </span>
-                          <span className="tabular-nums text-[var(--ink-secondary)] shrink-0">
-                            {formatCurrency(cat.total, displayCurrency, true)}{" "}
-                            <span className="text-[var(--ink-muted)] ml-1">
-                              {pct.toFixed(0)}%
-                            </span>
-                          </span>
-                        </div>
-                        <LedgerProgressBar percent={Math.max(4, pct)} />
-                      </div>
-                    );
-                  })}
-                </div>
-              )
-            ) : activeBudgets.length === 0 ? (
-              <div className="py-6 text-center">
-                <p className="text-xs text-[var(--ink-muted)]">
-                  Todavía no definiste topes mensuales.
-                </p>
-                <Link
-                  href="/presupuestos"
-                  className="ledger-btn-primary inline-flex items-center mt-3 px-3.5 py-2 rounded-lg text-xs"
-                >
-                  Crear presupuesto
-                </Link>
-              </div>
-            ) : (
-              <div className="space-y-3.5">
-                {activeBudgets.slice(0, 5).map((b) => {
-                  const isOver = b.pct >= 100;
-                  const isWarn = !isOver && b.pct >= b.alert_threshold_pct;
-                  return (
-                    <div key={b.id} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-[var(--ink)] truncate">
-                          {b.category?.name ?? "Categoría"}
-                        </span>
-                        <span className="tabular-nums text-[var(--ink-secondary)] shrink-0">
-                          {formatCurrency(b.spent, displayCurrency, true)} /{" "}
-                          {formatCurrency(b.limitDisplay, displayCurrency, true)}
-                        </span>
-                      </div>
-                      <LedgerProgressBar
-                        percent={b.pct}
-                        tone={isOver ? "negative" : isWarn ? "warning" : "accent"}
-                      />
+            <ViewTransition
+              key={breakdownTab}
+              name="dashboard-breakdown"
+              enter="vt-crossfade"
+              exit="vt-crossfade"
+              share="vt-crossfade"
+              update="vt-crossfade"
+            >
+              <div className="crossfade-enter">
+                {breakdownTab === "categories" ? (
+                  categoryBreakdown.length === 0 ? (
+                    <p className="text-xs text-[var(--ink-muted)] py-6 text-center">
+                      Cargá tus primeros gastos del mes para ver el desglose por
+                      rubro.
+                    </p>
+                  ) : (
+                    <div className="space-y-3.5">
+                      {categoryBreakdown.slice(0, 6).map((cat) => {
+                        const pct =
+                          totalExpense > 0
+                            ? (cat.total / totalExpense) * 100
+                            : 0;
+                        return (
+                          <div key={cat.id} className="space-y-1.5">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-medium text-[var(--ink)] truncate">
+                                {cat.name}
+                              </span>
+                              <span className="tabular-nums text-[var(--ink-secondary)] shrink-0">
+                                {formatCurrency(
+                                  cat.total,
+                                  displayCurrency,
+                                  true
+                                )}{" "}
+                                <span className="text-[var(--ink-muted)] ml-1">
+                                  {pct.toFixed(0)}%
+                                </span>
+                              </span>
+                            </div>
+                            <LedgerProgressBar percent={Math.max(4, pct)} />
+                          </div>
+                        );
+                      })}
                     </div>
-                  );
-                })}
+                  )
+                ) : activeBudgets.length === 0 ? (
+                  <div className="py-6 text-center">
+                    <p className="text-xs text-[var(--ink-muted)]">
+                      Todavía no definiste topes mensuales.
+                    </p>
+                    <Link
+                      href="/presupuestos"
+                      className="ledger-btn-primary inline-flex items-center mt-3 px-3.5 py-2 rounded-lg text-xs"
+                    >
+                      Crear presupuesto
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="space-y-3.5">
+                    {activeBudgets.slice(0, 5).map((b) => {
+                      const isOver = b.pct >= 100;
+                      const isWarn = !isOver && b.pct >= b.alert_threshold_pct;
+                      return (
+                        <div key={b.id} className="space-y-1.5">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-medium text-[var(--ink)] truncate">
+                              {b.category?.name ?? "Categoría"}
+                            </span>
+                            <span className="tabular-nums text-[var(--ink-secondary)] shrink-0">
+                              {formatCurrency(b.spent, displayCurrency, true)} /{" "}
+                              {formatCurrency(
+                                b.limitDisplay,
+                                displayCurrency,
+                                true
+                              )}
+                            </span>
+                          </div>
+                          <LedgerProgressBar
+                            percent={b.pct}
+                            tone={
+                              isOver ? "negative" : isWarn ? "warning" : "accent"
+                            }
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            )}
+            </ViewTransition>
 
             <div className="pt-4 mt-5 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs">
               <span className="text-[var(--ink-muted)] font-mono">

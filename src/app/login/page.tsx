@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { startTransition, Suspense, useState, ViewTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -189,8 +189,10 @@ function LoginPageContent() {
               role="tab"
               aria-selected={mode === "login"}
               onClick={() => {
-                setMode("login");
-                setError(null);
+                startTransition(() => {
+                  setMode("login");
+                  setError(null);
+                });
               }}
               className={`py-2 text-xs sm:text-sm font-semibold rounded-md transition-colors cursor-pointer ${
                 mode === "login"
@@ -205,9 +207,11 @@ function LoginPageContent() {
               role="tab"
               aria-selected={mode === "signup"}
               onClick={() => {
-                setMode("signup");
-                setError(null);
-                setSuccessMsg(null);
+                startTransition(() => {
+                  setMode("signup");
+                  setError(null);
+                  setSuccessMsg(null);
+                });
               }}
               className={`py-2 text-xs sm:text-sm font-semibold rounded-md transition-colors cursor-pointer ${
                 mode === "signup"
@@ -219,122 +223,135 @@ function LoginPageContent() {
             </button>
           </div>
 
-          <div className="mb-6">
-            <h2 className="font-editorial text-2xl font-medium tracking-[-0.02em] text-[var(--ink)]">
-              {mode === "login" ? "Ingresá a tu cuenta" : "Abrí tu cuenta"}
-            </h2>
-            <p className="text-sm text-[var(--ink-muted)] mt-1">
-              {mode === "login"
-                ? "Usá tu correo y contraseña para ver tu mes."
-                : "Tus categorías y cuentas iniciales se crean al confirmar."}
-            </p>
-          </div>
+          <ViewTransition
+            key={mode}
+            name="auth-form"
+            enter="vt-crossfade"
+            exit="vt-crossfade"
+            share="vt-crossfade"
+            update="vt-crossfade"
+          >
+            <div className="crossfade-enter">
+              <div className="mb-6">
+                <h2 className="font-editorial text-2xl font-medium tracking-[-0.02em] text-[var(--ink)]">
+                  {mode === "login" ? "Ingresá a tu cuenta" : "Abrí tu cuenta"}
+                </h2>
+                <p className="text-sm text-[var(--ink-muted)] mt-1">
+                  {mode === "login"
+                    ? "Usá tu correo y contraseña para ver tu mes."
+                    : "Tus categorías y cuentas iniciales se crean al confirmar."}
+                </p>
+              </div>
 
-          {error && (
-            <div
-              role="alert"
-              className="mb-4 flex items-start gap-2.5 rounded-lg bg-[var(--negative-soft)] border border-[var(--negative-border)] p-3 text-xs font-medium text-[var(--negative)]"
-            >
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {successMsg && (
-            <div
-              role="status"
-              className="mb-4 flex items-start gap-2.5 rounded-lg bg-[var(--positive-soft)] border border-[var(--positive-border)] p-3 text-xs font-medium text-[var(--positive)]"
-            >
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{successMsg}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === "signup" && (
-              <div>
-                <label
-                  htmlFor="login-name"
-                  className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5"
+              {error && (
+                <div
+                  role="alert"
+                  className="mb-4 flex items-start gap-2.5 rounded-lg bg-[var(--negative-soft)] border border-[var(--negative-border)] p-3 text-xs font-medium text-[var(--negative)]"
                 >
-                  Nombre
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-[var(--ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    id="login-name"
-                    type="text"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Ej. Ismael"
-                    className="ledger-input w-full pl-9 pr-3.5 py-2.5 rounded-lg text-sm"
-                  />
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{error}</span>
                 </div>
-              </div>
-            )}
-
-            <div>
-              <label
-                htmlFor="login-email"
-                className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5"
-              >
-                Correo electrónico
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-[var(--ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  id="login-email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="tu@email.com"
-                  className="ledger-input w-full pl-9 pr-3.5 py-2.5 rounded-lg text-sm"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="login-password"
-                className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5"
-              >
-                Contraseña
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-[var(--ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  id="login-password"
-                  type="password"
-                  required
-                  minLength={6}
-                  autoComplete={
-                    mode === "login" ? "current-password" : "new-password"
-                  }
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Mínimo 6 caracteres"
-                  className="ledger-input w-full pl-9 pr-3.5 py-2.5 rounded-lg text-sm"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="ledger-btn-primary w-full mt-2 py-2.5 px-4 rounded-lg text-sm flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  {mode === "login" ? "Ingresando..." : "Creando cuenta..."}
-                </>
-              ) : (
-                <span>{mode === "login" ? "Ingresar" : "Crear cuenta"}</span>
               )}
-            </button>
-          </form>
+
+              {successMsg && (
+                <div
+                  role="status"
+                  className="mb-4 flex items-start gap-2.5 rounded-lg bg-[var(--positive-soft)] border border-[var(--positive-border)] p-3 text-xs font-medium text-[var(--positive)]"
+                >
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{successMsg}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                {mode === "signup" && (
+                  <div>
+                    <label
+                      htmlFor="login-name"
+                      className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5"
+                    >
+                      Nombre
+                    </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-[var(--ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="login-name"
+                        type="text"
+                        value={displayName}
+                        onChange={(e) => setDisplayName(e.target.value)}
+                        placeholder="Ej. Ismael"
+                        className="ledger-input w-full pl-9 pr-3.5 py-2.5 rounded-lg text-sm"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="login-email"
+                    className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5"
+                  >
+                    Correo electrónico
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-[var(--ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="login-email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="tu@email.com"
+                      className="ledger-input w-full pl-9 pr-3.5 py-2.5 rounded-lg text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="login-password"
+                    className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5"
+                  >
+                    Contraseña
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[var(--ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="login-password"
+                      type="password"
+                      required
+                      minLength={6}
+                      autoComplete={
+                        mode === "login" ? "current-password" : "new-password"
+                      }
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Mínimo 6 caracteres"
+                      className="ledger-input w-full pl-9 pr-3.5 py-2.5 rounded-lg text-sm"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="ledger-btn-primary w-full mt-2 py-2.5 px-4 rounded-lg text-sm flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      {mode === "login" ? "Ingresando..." : "Creando cuenta..."}
+                    </>
+                  ) : (
+                    <span>
+                      {mode === "login" ? "Ingresar" : "Crear cuenta"}
+                    </span>
+                  )}
+                </button>
+              </form>
+            </div>
+          </ViewTransition>
         </section>
 
         {/* Lista editorial debajo del formulario en pantallas móviles */}

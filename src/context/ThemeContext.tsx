@@ -38,28 +38,69 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 const CYCLE_ORDER: ThemeMode[] = ["auto", "light", "dark"];
 
+function applyThemeToDom(nextResolved: ResolvedTheme) {
+  if (typeof document === "undefined") return;
+  document.documentElement.dataset.theme = nextResolved;
+  document.documentElement.style.colorScheme = nextResolved;
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute(
+      "content",
+      nextResolved === "dark" ? "#0f1311" : "#f5f6f4"
+    );
+  }
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // Deterministic SSR initial state; pre-paint script in layout.tsx sets data-theme before hydration
   const [mode, setModeState] = useState<ThemeMode>("auto");
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("light");
 
-  const applyTheme = useCallback((nextMode: ThemeMode) => {
-    const nextResolved = resolveTheme(nextMode);
-    setResolvedTheme(nextResolved);
-    if (typeof document !== "undefined") {
-      document.documentElement.dataset.theme = nextResolved;
-      document.documentElement.style.colorScheme = nextResolved;
-      const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) {
-        metaTheme.setAttribute(
-          "content",
-          nextResolved === "dark" ? "#0f1311" : "#f5f6f4"
-        );
-      }
-    }
-  }, []);
+  const applyTheme = useCallback(
+    (nextMode: ThemeMode, { animate = false }: { animate?: boolean } = {}) => {
+      const nextResolved = resolveTheme(nextMode);
 
-  // Hydrate saved preference from localStorage on client mount
+      if (typeof document === "undefined") {
+        setResolvedTheme(nextResolved);
+        return;
+      }
+
+      const currentDomTheme = document.documentElement.dataset.theme;
+      const shouldCrossfade =
+        animate &&
+        currentDomTheme !== nextResolved &&
+        typeof document.startViewTransition === "function" &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (!shouldCrossfade) {
+        applyThemeToDom(nextResolved);
+        setResolvedTheme(nextResolved);
+        return;
+      }
+
+      const root = document.documentElement;
+      root.classList.add("theme-crossfading");
+
+      try {
+        const transition = document.startViewTransition(() => {
+          applyThemeToDom(nextResolved);
+          setResolvedTheme(nextResolved);
+        });
+        transition.finished
+          .catch(() => {})
+          .finally(() => {
+            root.classList.remove("theme-crossfading");
+          });
+      } catch {
+        root.classList.remove("theme-crossfading");
+        applyThemeToDom(nextResolved);
+        setResolvedTheme(nextResolved);
+      }
+    },
+    []
+  );
+
+  // Hydrate saved preference from localStorage on client mount (without animating initial paint)
   useEffect(() => {
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
     const initialMode: ThemeMode =
@@ -67,7 +108,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         ? saved
         : "auto";
     setModeState(initialMode);
-    applyTheme(initialMode);
+    applyTheme(initialMode, { animate: false });
   }, [applyTheme]);
 
   const setMode = useCallback(
@@ -76,7 +117,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       if (typeof window !== "undefined") {
         window.localStorage.setItem(THEME_STORAGE_KEY, nextMode);
       }
-      applyTheme(nextMode);
+      applyTheme(nextMode, { animate: true });
     },
     [applyTheme]
   );
@@ -91,7 +132,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (mode !== "auto") return;
 
-    const tick = () => applyTheme("auto");
+    const tick = () => applyTheme("auto", { animate: true });
     const interval = window.setInterval(tick, 60_000);
     const onVisible = () => {
       if (document.visibilityState === "visible") tick();
@@ -111,7 +152,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       const next = e.newValue;
       if (next === "auto" || next === "light" || next === "dark") {
         setModeState(next);
-        applyTheme(next);
+        applyTheme(next, { animate: true });
       }
     };
     window.addEventListener("storage", onStorage);

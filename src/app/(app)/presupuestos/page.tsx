@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { startTransition, useMemo, useState, ViewTransition } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -98,13 +98,15 @@ export default function PresupuestosPage() {
   ).length;
 
   function openNewModal(presetCatId?: string) {
-    setCatId(presetCatId ?? expenseCategories[0]?.id ?? "");
-    const existing = budgetCards.find((b) => b.category_id === presetCatId);
-    setLimitAmount(existing ? String(existing.limit_amount) : "");
-    setBudgetCurrency(existing?.currency ?? "ARS");
-    setScope(existing?.month_year === selectedMonth ? "month" : "default");
-    setAlertPct(existing?.alert_threshold_pct ?? 80);
-    setShowModal(true);
+    startTransition(() => {
+      setCatId(presetCatId ?? expenseCategories[0]?.id ?? "");
+      const existing = budgetCards.find((b) => b.category_id === presetCatId);
+      setLimitAmount(existing ? String(existing.limit_amount) : "");
+      setBudgetCurrency(existing?.currency ?? "ARS");
+      setScope(existing?.month_year === selectedMonth ? "month" : "default");
+      setAlertPct(existing?.alert_threshold_pct ?? 80);
+      setShowModal(true);
+    });
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -321,7 +323,14 @@ export default function PresupuestosPage() {
 
       {/* Modal: Configurar presupuesto */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#16181a]/45 p-0 sm:p-4">
+        <ViewTransition
+          name="budget-modal"
+          enter="vt-modal"
+          exit="vt-modal"
+          share="vt-modal"
+          update="vt-modal"
+        >
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--backdrop)] p-0 sm:p-4 modal-crossfade-enter">
           <div className="ledger-modal w-full sm:max-w-md rounded-t-xl sm:rounded-xl overflow-hidden">
             <div className="px-6 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
               <h3 className="text-base font-semibold text-[var(--ink)]">
@@ -330,7 +339,7 @@ export default function PresupuestosPage() {
               <button
                 type="button"
                 aria-label="Cerrar"
-                onClick={() => setShowModal(false)}
+                onClick={() => startTransition(() => setShowModal(false))}
                 className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -443,7 +452,7 @@ export default function PresupuestosPage() {
               <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-hairline)]">
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
+                  onClick={() => startTransition(() => setShowModal(false))}
                   className="ledger-btn-ghost px-4 py-2 rounded-lg text-xs sm:text-sm cursor-pointer"
                 >
                   Cancelar
@@ -460,6 +469,7 @@ export default function PresupuestosPage() {
             </form>
           </div>
         </div>
+        </ViewTransition>
       )}
     </div>
   );

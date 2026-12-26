@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { startTransition, useMemo, useState, ViewTransition } from "react";
 import { Check, DollarSign, Loader2, Plus, Tag, Trash2, X } from "lucide-react";
 import { useFinance } from "@/context/FinanceContext";
 import { formatCurrency, formatMonthLabel } from "@/lib/format";
@@ -203,7 +203,7 @@ export default function CuentasPage() {
         <div className="flex flex-wrap gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => setShowCatModal(true)}
+            onClick={() => startTransition(() => setShowCatModal(true))}
             className="ledger-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm cursor-pointer"
           >
             <Tag className="w-4 h-4 text-[var(--ink-muted)]" />
@@ -211,7 +211,7 @@ export default function CuentasPage() {
           </button>
           <button
             type="button"
-            onClick={() => setShowAccModal(true)}
+            onClick={() => startTransition(() => setShowAccModal(true))}
             className="ledger-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -412,7 +412,14 @@ export default function CuentasPage() {
 
       {/* Modal: Nueva cuenta */}
       {showAccModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#16181a]/45 p-0 sm:p-4">
+        <ViewTransition
+          name="account-modal"
+          enter="vt-modal"
+          exit="vt-modal"
+          share="vt-modal"
+          update="vt-modal"
+        >
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--backdrop)] p-0 sm:p-4 modal-crossfade-enter">
           <div className="ledger-modal w-full sm:max-w-md rounded-t-xl sm:rounded-xl overflow-hidden">
             <div className="px-6 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
               <h3 className="text-base font-semibold text-[var(--ink)]">
@@ -421,7 +428,7 @@ export default function CuentasPage() {
               <button
                 type="button"
                 aria-label="Cerrar"
-                onClick={() => setShowAccModal(false)}
+                onClick={() => startTransition(() => setShowAccModal(false))}
                 className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -532,7 +539,7 @@ export default function CuentasPage() {
                       onClick={() => setAccColor(c)}
                       className={`w-7 h-7 rounded-full transition cursor-pointer ${
                         accColor === c
-                          ? "ring-2 ring-offset-2 ring-offset-white ring-[var(--ink)]"
+                          ? "ring-2 ring-offset-2 ring-offset-[var(--bg-surface)] ring-[var(--ink)]"
                           : ""
                       }`}
                       style={{ backgroundColor: c }}
@@ -544,7 +551,7 @@ export default function CuentasPage() {
               <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-hairline)]">
                 <button
                   type="button"
-                  onClick={() => setShowAccModal(false)}
+                  onClick={() => startTransition(() => setShowAccModal(false))}
                   className="ledger-btn-ghost px-4 py-2 rounded-lg text-xs sm:text-sm cursor-pointer"
                 >
                   Cancelar
@@ -561,11 +568,19 @@ export default function CuentasPage() {
             </form>
           </div>
         </div>
+        </ViewTransition>
       )}
 
       {/* Modal: Nueva categoría */}
       {showCatModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#16181a]/45 p-0 sm:p-4">
+        <ViewTransition
+          name="category-modal"
+          enter="vt-modal"
+          exit="vt-modal"
+          share="vt-modal"
+          update="vt-modal"
+        >
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--backdrop)] p-0 sm:p-4 modal-crossfade-enter">
           <div className="ledger-modal w-full sm:max-w-md rounded-t-xl sm:rounded-xl overflow-hidden">
             <div className="px-6 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
               <h3 className="text-base font-semibold text-[var(--ink)]">
@@ -574,7 +589,7 @@ export default function CuentasPage() {
               <button
                 type="button"
                 aria-label="Cerrar"
-                onClick={() => setShowCatModal(false)}
+                onClick={() => startTransition(() => setShowCatModal(false))}
                 className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -638,7 +653,7 @@ export default function CuentasPage() {
                       onClick={() => setCatColor(c)}
                       className={`w-7 h-7 rounded-full transition cursor-pointer ${
                         catColor === c
-                          ? "ring-2 ring-offset-2 ring-offset-white ring-[var(--ink)]"
+                          ? "ring-2 ring-offset-2 ring-offset-[var(--bg-surface)] ring-[var(--ink)]"
                           : ""
                       }`}
                       style={{ backgroundColor: c }}
@@ -650,7 +665,7 @@ export default function CuentasPage() {
               <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-hairline)]">
                 <button
                   type="button"
-                  onClick={() => setShowCatModal(false)}
+                  onClick={() => startTransition(() => setShowCatModal(false))}
                   className="ledger-btn-ghost px-4 py-2 rounded-lg text-xs sm:text-sm cursor-pointer"
                 >
                   Cancelar
@@ -667,6 +682,7 @@ export default function CuentasPage() {
             </form>
           </div>
         </div>
+        </ViewTransition>
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { startTransition, useMemo, useState, ViewTransition } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -133,7 +133,7 @@ export default function MovimientosPage() {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setTypeFilter(tab.id)}
+                onClick={() => startTransition(() => setTypeFilter(tab.id))}
                 className={`pb-2.5 text-sm font-medium transition-colors border-b-2 -mb-px cursor-pointer ${
                   typeFilter === tab.id
                     ? "border-[var(--accent)] text-[var(--accent-text)] font-semibold"
@@ -185,7 +185,9 @@ export default function MovimientosPage() {
         <select
           aria-label="Período"
           value={scope}
-          onChange={(e) => setScope(e.target.value as "month" | "all")}
+          onChange={(e) =>
+            startTransition(() => setScope(e.target.value as "month" | "all"))
+          }
           className="ledger-input px-3 py-2 rounded-lg text-xs sm:text-sm font-medium w-full sm:w-auto"
         >
           <option value="month">Mes actual</option>
@@ -195,7 +197,9 @@ export default function MovimientosPage() {
         <select
           aria-label="Categoría"
           value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
+          onChange={(e) =>
+            startTransition(() => setCategoryFilter(e.target.value))
+          }
           className="ledger-input px-3 py-2 rounded-lg text-xs sm:text-sm font-medium w-full sm:w-auto"
         >
           <option value="all">Todas las categorías</option>
@@ -209,7 +213,9 @@ export default function MovimientosPage() {
         <select
           aria-label="Cuenta"
           value={accountFilter}
-          onChange={(e) => setAccountFilter(e.target.value)}
+          onChange={(e) =>
+            startTransition(() => setAccountFilter(e.target.value))
+          }
           className="ledger-input col-span-2 sm:col-span-1 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium w-full sm:w-auto"
         >
           <option value="all">Todas las cuentas</option>
@@ -221,117 +227,128 @@ export default function MovimientosPage() {
         </select>
       </div>
 
-      {/* Movimientos agrupados por fecha */}
-      {groupedByDate.length === 0 ? (
-        <div className="ledger-panel rounded-xl p-12 text-center">
-          <p className="text-sm font-semibold text-[var(--ink)]">
-            No encontramos movimientos con estos filtros
-          </p>
-          <p className="text-xs text-[var(--ink-muted)] mt-1">
-            Probá cambiar el mes, limpiar la búsqueda o cargar un comprobante.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-2.5 mt-5">
-            <button
-              type="button"
-              onClick={openReceiptScanner}
-              className="ledger-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs cursor-pointer"
-            >
-              <ScanLine className="w-4 h-4 text-[var(--accent)]" />
-              Escanear ticket
-            </button>
-            <button
-              type="button"
-              onClick={() => openQuickAdd({ type: "expense" })}
-              className="ledger-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              Nuevo gasto
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {groupedByDate.map(([dateKey, items]) => (
-            <section
-              key={dateKey}
-              className="ledger-panel rounded-xl overflow-hidden"
-            >
-              <div className="px-5 py-2.5 bg-[var(--bg-rail)] border-b border-[var(--border-hairline)] flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-[0.05em] text-[var(--ink-secondary)]">
-                  {formatDateFull(dateKey)}
-                </span>
-                <span className="text-xs text-[var(--ink-muted)] tabular-nums">
-                  {items.length} {items.length === 1 ? "registro" : "registros"}
-                </span>
+      {/* Movimientos agrupados por fecha con crossfade al cambiar filtros/pestañas */}
+      <ViewTransition
+        key={`${typeFilter}-${scope}-${categoryFilter}-${accountFilter}`}
+        name="movimientos-list"
+        enter="vt-crossfade"
+        exit="vt-crossfade"
+        share="vt-crossfade"
+        update="vt-crossfade"
+      >
+        <div className="crossfade-enter">
+          {groupedByDate.length === 0 ? (
+            <div className="ledger-panel rounded-xl p-12 text-center">
+              <p className="text-sm font-semibold text-[var(--ink)]">
+                No encontramos movimientos con estos filtros
+              </p>
+              <p className="text-xs text-[var(--ink-muted)] mt-1">
+                Probá cambiar el mes, limpiar la búsqueda o cargar un comprobante.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 mt-5">
+                <button
+                  type="button"
+                  onClick={openReceiptScanner}
+                  className="ledger-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs cursor-pointer"
+                >
+                  <ScanLine className="w-4 h-4 text-[var(--accent)]" />
+                  Escanear ticket
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openQuickAdd({ type: "expense" })}
+                  className="ledger-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  Nuevo gasto
+                </button>
               </div>
-
-              <div className="divide-y divide-[var(--border-hairline)]">
-                {items.map((tx) => (
-                  <button
-                    key={tx.id}
-                    type="button"
-                    onClick={() => openEditTransaction(tx)}
-                    className="w-full px-5 py-3.5 hover:bg-[var(--bg-subtle)] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <span
-                        className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
-                        style={{ color: tx.category?.color ?? "#4b5259" }}
-                      >
-                        <CategoryIcon
-                          name={tx.category?.icon}
-                          className="w-4 h-4"
-                        />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-medium text-[var(--ink)] truncate">
-                            {tx.description ||
-                              tx.category?.name ||
-                              "Movimiento"}
-                          </span>
-                          {tx.installment_total && tx.installment_total > 1 && (
-                            <span className="px-1.5 py-0.5 rounded-md bg-[var(--bg-rail)] text-[var(--ink-secondary)] text-[11px] font-medium tabular-nums">
-                              Cuota {tx.installment_number}/
-                              {tx.installment_total}
-                            </span>
-                          )}
-                          {tx.fuel_log && (
-                            <span className="px-1.5 py-0.5 rounded-md bg-[var(--warning-soft)] text-[var(--warning)] border border-[var(--warning-border)] text-[11px] font-medium tabular-nums">
-                              {tx.fuel_log.liters} L · {tx.fuel_log.fuel_type}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-[var(--ink-muted)] truncate mt-0.5">
-                          {tx.category?.name ?? "Sin categoría"} ·{" "}
-                          {tx.account?.name ?? "Sin cuenta"}
-                          {tx.notes ? ` · ${tx.notes}` : ""}
-                        </p>
-                      </div>
-                    </div>
-
-                    <span
-                      className={`text-sm font-semibold tabular-nums inline-flex items-center gap-0.5 shrink-0 ${
-                        tx.type === "income"
-                          ? "text-[var(--positive)]"
-                          : "text-[var(--ink)]"
-                      }`}
-                    >
-                      {tx.type === "income" ? (
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                      ) : (
-                        <ArrowDownRight className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
-                      )}
-                      {tx.type === "income" ? "+" : "-"}
-                      {formatCurrency(tx.amount, tx.currency)}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {groupedByDate.map(([dateKey, items]) => (
+                <section
+                  key={dateKey}
+                  className="ledger-panel rounded-xl overflow-hidden"
+                >
+                  <div className="px-5 py-2.5 bg-[var(--bg-rail)] border-b border-[var(--border-hairline)] flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-[0.05em] text-[var(--ink-secondary)]">
+                      {formatDateFull(dateKey)}
                     </span>
-                  </button>
-                ))}
-              </div>
-            </section>
-          ))}
+                    <span className="text-xs text-[var(--ink-muted)] tabular-nums">
+                      {items.length} {items.length === 1 ? "registro" : "registros"}
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-[var(--border-hairline)]">
+                    {items.map((tx) => (
+                      <button
+                        key={tx.id}
+                        type="button"
+                        onClick={() => openEditTransaction(tx)}
+                        className="w-full px-5 py-3.5 hover:bg-[var(--bg-subtle)] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <span
+                            className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+                            style={{ color: tx.category?.color ?? "#4b5259" }}
+                          >
+                            <CategoryIcon
+                              name={tx.category?.icon}
+                              className="w-4 h-4"
+                            />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-medium text-[var(--ink)] truncate">
+                                {tx.description ||
+                                  tx.category?.name ||
+                                  "Movimiento"}
+                              </span>
+                              {tx.installment_total && tx.installment_total > 1 && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-[var(--bg-rail)] text-[var(--ink-secondary)] text-[11px] font-medium tabular-nums">
+                                  Cuota {tx.installment_number}/
+                                  {tx.installment_total}
+                                </span>
+                              )}
+                              {tx.fuel_log && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-[var(--warning-soft)] text-[var(--warning)] border border-[var(--warning-border)] text-[11px] font-medium tabular-nums">
+                                  {tx.fuel_log.liters} L · {tx.fuel_log.fuel_type}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-[var(--ink-muted)] truncate mt-0.5">
+                              {tx.category?.name ?? "Sin categoría"} ·{" "}
+                              {tx.account?.name ?? "Sin cuenta"}
+                              {tx.notes ? ` · ${tx.notes}` : ""}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`text-sm font-semibold tabular-nums inline-flex items-center gap-0.5 shrink-0 ${
+                            tx.type === "income"
+                              ? "text-[var(--positive)]"
+                              : "text-[var(--ink)]"
+                          }`}
+                        >
+                          {tx.type === "income" ? (
+                            <ArrowUpRight className="w-3.5 h-3.5" />
+                          ) : (
+                            <ArrowDownRight className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                          )}
+                          {tx.type === "income" ? "+" : "-"}
+                          {formatCurrency(tx.amount, tx.currency)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
         </div>
-      )}
+      </ViewTransition>
     </div>
   );
 }

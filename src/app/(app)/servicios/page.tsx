@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { startTransition, useMemo, useState, ViewTransition } from "react";
 import {
   CalendarClock,
   Check,
@@ -97,13 +97,15 @@ export default function ServiciosPage() {
       : 0;
 
   function openPayModal(payment: ServicePayment) {
-    setPayingItem(payment);
-    setPayAmount(String(payment.amount || ""));
-    setPayCurrency(payment.currency);
-    setPayAccountId(
-      payment.service?.account_id ?? activeAccounts[0]?.id ?? ""
-    );
-    setPayDate(todayISO);
+    startTransition(() => {
+      setPayingItem(payment);
+      setPayAmount(String(payment.amount || ""));
+      setPayCurrency(payment.currency);
+      setPayAccountId(
+        payment.service?.account_id ?? activeAccounts[0]?.id ?? ""
+      );
+      setPayDate(todayISO);
+    });
   }
 
   async function handleCreateService(e: React.FormEvent) {
@@ -165,8 +167,10 @@ export default function ServiciosPage() {
         <button
           type="button"
           onClick={() => {
-            setSrvAccountId(activeAccounts[0]?.id ?? "");
-            setShowAddModal(true);
+            startTransition(() => {
+              setSrvAccountId(activeAccounts[0]?.id ?? "");
+              setShowAddModal(true);
+            });
           }}
           className="ledger-btn-primary inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm cursor-pointer shrink-0"
         >
@@ -417,7 +421,14 @@ export default function ServiciosPage() {
 
       {/* Modal: Nuevo servicio */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#16181a]/45 p-0 sm:p-4">
+        <ViewTransition
+          name="service-modal"
+          enter="vt-modal"
+          exit="vt-modal"
+          share="vt-modal"
+          update="vt-modal"
+        >
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--backdrop)] p-0 sm:p-4 modal-crossfade-enter">
           <div className="ledger-modal w-full sm:max-w-md rounded-t-xl sm:rounded-xl overflow-hidden">
             <div className="px-6 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
               <h3 className="text-base font-semibold text-[var(--ink)]">
@@ -426,7 +437,7 @@ export default function ServiciosPage() {
               <button
                 type="button"
                 aria-label="Cerrar"
-                onClick={() => setShowAddModal(false)}
+                onClick={() => startTransition(() => setShowAddModal(false))}
                 className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -526,7 +537,7 @@ export default function ServiciosPage() {
               <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-hairline)]">
                 <button
                   type="button"
-                  onClick={() => setShowAddModal(false)}
+                  onClick={() => startTransition(() => setShowAddModal(false))}
                   className="ledger-btn-ghost px-4 py-2 rounded-lg text-xs sm:text-sm cursor-pointer"
                 >
                   Cancelar
@@ -543,11 +554,19 @@ export default function ServiciosPage() {
             </form>
           </div>
         </div>
+        </ViewTransition>
       )}
 
       {/* Modal: Confirmar pago */}
       {payingItem && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#16181a]/45 p-0 sm:p-4">
+        <ViewTransition
+          name="pay-modal"
+          enter="vt-modal"
+          exit="vt-modal"
+          share="vt-modal"
+          update="vt-modal"
+        >
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--backdrop)] p-0 sm:p-4 modal-crossfade-enter">
           <div className="ledger-modal w-full sm:max-w-md rounded-t-xl sm:rounded-xl overflow-hidden">
             <div className="px-6 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
               <h3 className="text-base font-semibold text-[var(--ink)]">
@@ -556,7 +575,7 @@ export default function ServiciosPage() {
               <button
                 type="button"
                 aria-label="Cerrar"
-                onClick={() => setPayingItem(null)}
+                onClick={() => startTransition(() => setPayingItem(null))}
                 className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -633,7 +652,7 @@ export default function ServiciosPage() {
               <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-hairline)]">
                 <button
                   type="button"
-                  onClick={() => setPayingItem(null)}
+                  onClick={() => startTransition(() => setPayingItem(null))}
                   className="ledger-btn-ghost px-4 py-2 rounded-lg text-xs sm:text-sm cursor-pointer"
                 >
                   Cancelar
@@ -652,6 +671,7 @@ export default function ServiciosPage() {
             </form>
           </div>
         </div>
+        </ViewTransition>
       )}
     </div>
   );

@@ -26,9 +26,27 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || "https://controlatuti.vercel.app"
+  ),
   title: "ControlaTuti | Finanzas personales",
   description:
     "Seguimiento diario de gastos, combustible, servicios mensuales, cuotas de tarjeta y presupuestos en pesos y dólares.",
+  openGraph: {
+    title: "ControlaTuti | Finanzas personales",
+    description:
+      "Gastos diarios, combustible, servicios mensuales, cuotas de tarjeta y presupuestos en pesos y dólares en un solo libro.",
+    url: "/",
+    siteName: "ControlaTuti",
+    locale: "es_AR",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "ControlaTuti | Finanzas personales",
+    description:
+      "Gastos diarios, combustible, servicios mensuales, cuotas de tarjeta y presupuestos en pesos y dólares en un solo libro.",
+  },
 };
 
 export const viewport: Viewport = {

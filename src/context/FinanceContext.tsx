@@ -2,6 +2,7 @@
 
 import React, {
   createContext,
+  startTransition,
   useCallback,
   useContext,
   useEffect,
@@ -444,30 +445,40 @@ export function FinanceProvider({
   }, [budgets, categories]);
 
   const openQuickAdd = useCallback((preset?: QuickAddPreset) => {
-    setEditingTransaction(null);
-    setQuickAddPreset(preset ?? { type: "expense" });
-    setQuickAddOpen(true);
+    startTransition(() => {
+      setEditingTransaction(null);
+      setQuickAddPreset(preset ?? { type: "expense" });
+      setQuickAddOpen(true);
+    });
   }, []);
 
   const openEditTransaction = useCallback((tx: Transaction) => {
-    setQuickAddPreset(null);
-    setEditingTransaction(tx);
-    setQuickAddOpen(true);
+    startTransition(() => {
+      setQuickAddPreset(null);
+      setEditingTransaction(tx);
+      setQuickAddOpen(true);
+    });
   }, []);
 
   const closeQuickAdd = useCallback(() => {
-    setQuickAddOpen(false);
-    setEditingTransaction(null);
-    setQuickAddPreset(null);
+    startTransition(() => {
+      setQuickAddOpen(false);
+      setEditingTransaction(null);
+      setQuickAddPreset(null);
+    });
   }, []);
 
   const openReceiptScanner = useCallback(() => {
-    setQuickAddOpen(false);
-    setReceiptScannerOpen(true);
+    startTransition(() => {
+      setQuickAddOpen(false);
+      setReceiptScannerOpen(true);
+    });
   }, []);
 
   const closeReceiptScanner = useCallback(() => {
-    setReceiptScannerOpen(false);
+    startTransition(() => {
+      setReceiptScannerOpen(false);
+    });
   }, []);
 
   const addTransaction = useCallback(

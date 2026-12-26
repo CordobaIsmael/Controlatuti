@@ -1,5 +1,6 @@
 "use client";
 
+import { startTransition, ViewTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -85,7 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   function cycleCurrency() {
     const next =
       CURRENCY_OPTIONS[(currentCurrencyIdx + 1) % CURRENCY_OPTIONS.length];
-    setCurrencyView(next.id);
+    startTransition(() => setCurrencyView(next.id));
   }
 
   return (
@@ -95,6 +96,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ============================================================ */}
       <aside
         aria-label="Navegación principal"
+        style={{ viewTransitionName: "app-sidebar" }}
         className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 lg:left-0 bg-[var(--bg-rail)] border-r border-[var(--border-hairline)] z-30"
       >
         {/* Marca */}
@@ -235,9 +237,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex flex-col gap-4 pb-6 mb-6 border-b border-[var(--border-hairline)]">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="flex flex-wrap items-center gap-4">
-                <h1 className="font-editorial text-3xl sm:text-[34px] font-medium tracking-[-0.025em] leading-none text-[var(--ink)]">
-                  {pageTitle}
-                </h1>
+                <ViewTransition
+                  key={pathname}
+                  name="page-title"
+                  share="vt-crossfade"
+                  enter="vt-crossfade"
+                  default="none"
+                >
+                  <h1 className="font-editorial text-3xl sm:text-[34px] font-medium tracking-[-0.025em] leading-none text-[var(--ink)]">
+                    {pageTitle}
+                  </h1>
+                </ViewTransition>
 
                 {/* Selector de mes integrado */}
                 <div className="inline-flex items-center rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-0.5">
@@ -245,7 +255,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     type="button"
                     aria-label="Mes anterior"
                     onClick={() =>
-                      setSelectedMonth(shiftMonthYear(selectedMonth, -1))
+                      startTransition(() =>
+                        setSelectedMonth(shiftMonthYear(selectedMonth, -1))
+                      )
                     }
                     className="w-8 h-8 rounded-md flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink)] transition-colors cursor-pointer"
                   >
@@ -258,7 +270,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     type="button"
                     aria-label="Mes siguiente"
                     onClick={() =>
-                      setSelectedMonth(shiftMonthYear(selectedMonth, 1))
+                      startTransition(() =>
+                        setSelectedMonth(shiftMonthYear(selectedMonth, 1))
+                      )
                     }
                     className="w-8 h-8 rounded-md flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink)] transition-colors cursor-pointer"
                   >
@@ -279,7 +293,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => setCurrencyView(opt.id)}
+                      onClick={() =>
+                        startTransition(() => setCurrencyView(opt.id))
+                      }
                       aria-pressed={currencyView === opt.id}
                       className={`px-2.5 py-1.5 rounded-md transition-colors cursor-pointer ${
                         currencyView === opt.id
@@ -335,9 +351,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             )}
 
-            <div className={loading ? "opacity-55 pointer-events-none" : ""}>
-              {children}
-            </div>
+            <ViewTransition
+              key={`${pathname}-${selectedMonth}-${currencyView}`}
+              name="page-content"
+              share="vt-crossfade"
+              enter="vt-crossfade"
+              default="none"
+            >
+              <div
+                className={
+                  loading
+                    ? "opacity-55 pointer-events-none"
+                    : "crossfade-enter"
+                }
+              >
+                {children}
+              </div>
+            </ViewTransition>
           </div>
         </main>
       </div>
@@ -347,6 +377,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ============================================================ */}
       <nav
         aria-label="Navegación móvil"
+        style={{ viewTransitionName: "app-mobile-nav" }}
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-6 h-15">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
 import Link from "next/link";
 import {
   Check,
@@ -1046,7 +1046,9 @@ export function LandingExperience() {
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => setCurrencyView(opt.id)}
+                        onClick={() =>
+                          startTransition(() => setCurrencyView(opt.id))
+                        }
                         aria-pressed={currencyView === opt.id}
                         className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
                           currencyView === opt.id
@@ -1308,7 +1310,9 @@ export function LandingExperience() {
                       type="button"
                       role="tab"
                       aria-selected={activeSpecimenId === spec.id}
-                      onClick={() => setActiveSpecimenId(spec.id)}
+                      onClick={() =>
+                        startTransition(() => setActiveSpecimenId(spec.id))
+                      }
                       className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
                         activeSpecimenId === spec.id
                           ? "bg-[var(--bg-surface)] text-[var(--ink)] font-semibold border border-[var(--border-hairline)]"
@@ -1321,7 +1325,14 @@ export function LandingExperience() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+              <ViewTransition
+                key={activeSpecimenId}
+                name="landing-specimen"
+                share="vt-crossfade"
+                enter="vt-crossfade"
+                default="none"
+              >
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch crossfade-enter">
                 {/* Espécimen de recibo original */}
                 <div className="lg:col-span-6 ledger-panel rounded-xl p-6 flex flex-col justify-between gap-4">
                   <div className="flex items-center justify-between text-xs border-b border-[var(--border-hairline)] pb-3">
@@ -1383,6 +1394,7 @@ export function LandingExperience() {
                   </dl>
                 </div>
               </div>
+              </ViewTransition>
             </div>
           </section>
 

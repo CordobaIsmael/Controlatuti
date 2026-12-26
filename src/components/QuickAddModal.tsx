@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { startTransition, useMemo, useState, ViewTransition } from "react";
 import {
   AlertCircle,
   Calendar,
@@ -34,11 +34,18 @@ export function QuickAddModal() {
     : `new-${quickAddPreset?.type ?? "expense"}-${quickAddPreset?.categorySlug ?? "any"}`;
 
   return (
-    <QuickAddModalForm
-      key={formKey}
-      quickAddPreset={quickAddPreset}
-      editingTransaction={editingTransaction}
-    />
+    <ViewTransition
+      name="quick-add-modal"
+      enter="vt-modal"
+      exit="vt-modal"
+      default="none"
+    >
+      <QuickAddModalForm
+        key={formKey}
+        quickAddPreset={quickAddPreset}
+        editingTransaction={editingTransaction}
+      />
+    </ViewTransition>
   );
 }
 
@@ -375,7 +382,7 @@ function QuickAddModalForm({
               <div className="inline-flex p-0.5 bg-[var(--bg-rail)] border border-[var(--border-hairline)] rounded-lg shrink-0">
                 <button
                   type="button"
-                  onClick={() => setEntryMode("chat")}
+                  onClick={() => startTransition(() => setEntryMode("chat"))}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                     entryMode === "chat"
                       ? "bg-[var(--bg-surface)] text-[var(--accent-text)] border border-[var(--border-hairline)]"
@@ -387,7 +394,7 @@ function QuickAddModalForm({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setEntryMode("manual")}
+                  onClick={() => startTransition(() => setEntryMode("manual"))}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                     entryMode === "manual"
                       ? "bg-[var(--bg-surface)] text-[var(--ink)] border border-[var(--border-hairline)]"
@@ -411,14 +418,21 @@ function QuickAddModalForm({
           </button>
         </div>
 
-        {/* Cuerpo: Chat IA o Formulario Manual */}
-        {entryMode === "chat" && !editingTransaction ? (
-          <ExpenseChatPanel quickAddPreset={quickAddPreset} />
-        ) : (
-        <form
-          onSubmit={handleSubmit}
-          className="flex-1 overflow-y-auto px-6 py-5 space-y-5"
+        {/* Cuerpo: Chat IA o Formulario Manual con crossfade */}
+        <ViewTransition
+          key={editingTransaction ? "edit" : entryMode}
+          name="quick-add-body"
+          share="vt-crossfade"
+          enter="vt-crossfade"
+          default="none"
         >
+          {entryMode === "chat" && !editingTransaction ? (
+            <ExpenseChatPanel quickAddPreset={quickAddPreset} />
+          ) : (
+            <form
+              onSubmit={handleSubmit}
+              className="flex-1 overflow-y-auto px-6 py-5 space-y-5"
+            >
           {!editingTransaction && !prefill && (
             <button
               type="button"
@@ -837,8 +851,9 @@ function QuickAddModalForm({
               {editingTransaction ? "Guardar cambios" : "Guardar movimiento"}
             </button>
           </div>
-        </form>
-        )}
+            </form>
+          )}
+        </ViewTransition>
       </div>
     </div>
   );

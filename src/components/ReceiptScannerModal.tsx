@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
 import {
   AlertCircle,
   Camera,
@@ -50,16 +50,23 @@ export function ReceiptScannerModal() {
   if (!receiptScannerOpen) return null;
 
   return (
-    <ReceiptScannerBody
-      closeReceiptScanner={closeReceiptScanner}
-      categories={categories}
-      accounts={accounts}
-      transactions={transactions}
-      addTransaction={addTransaction}
-      deleteTransaction={deleteTransaction}
-      openQuickAdd={openQuickAdd}
-      openEditTransaction={openEditTransaction}
-    />
+    <ViewTransition
+      name="receipt-scanner-modal"
+      enter="vt-modal"
+      exit="vt-modal"
+      default="none"
+    >
+      <ReceiptScannerBody
+        closeReceiptScanner={closeReceiptScanner}
+        categories={categories}
+        accounts={accounts}
+        transactions={transactions}
+        addTransaction={addTransaction}
+        deleteTransaction={deleteTransaction}
+        openQuickAdd={openQuickAdd}
+        openEditTransaction={openEditTransaction}
+      />
+    </ViewTransition>
   );
 }
 

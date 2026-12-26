@@ -209,6 +209,93 @@ select option {
   text-decoration-color: var(--accent);
 }
 
+/* ============================================================================
+   View Transitions API — Crossfade suave nativo (React 19.3 / Next.js 16)
+   ============================================================================ */
+::view-transition {
+  pointer-events: none;
+}
+
+/* Mantener la barra lateral y la barra movil fijas sin parpadeo */
+::view-transition-group(app-sidebar),
+::view-transition-group(app-mobile-nav) {
+  animation: none;
+  z-index: 40;
+}
+
+::view-transition-old(app-sidebar),
+::view-transition-old(app-mobile-nav) {
+  display: none;
+}
+
+::view-transition-new(app-sidebar),
+::view-transition-new(app-mobile-nav) {
+  animation: none;
+}
+
+/* Crossfade simultaneo para pestañas, cambios de mes/moneda y bloques */
+::view-transition-old(.vt-crossfade) {
+  animation: vt-fade-out 180ms var(--ease-ui) both;
+}
+
+::view-transition-new(.vt-crossfade) {
+  animation: vt-fade-in 240ms var(--ease-ui) both;
+}
+
+/* Crossfade para apertura y cierre de modales */
+::view-transition-old(.vt-modal) {
+  animation: vt-modal-out 150ms var(--ease-ui) both;
+}
+
+::view-transition-new(.vt-modal) {
+  animation: vt-modal-in 210ms var(--ease-ui) both;
+}
+
+@keyframes vt-fade-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vt-modal-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-modal-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Fallback CSS ligero para navegadores sin View Transitions API */
+.crossfade-enter {
+  animation: vt-fade-in 220ms var(--ease-ui) both;
+}
+
 /* Respeta preferencia de movimiento reducido */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -218,5 +305,12 @@ select option {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }

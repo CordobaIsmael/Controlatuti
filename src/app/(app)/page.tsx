@@ -323,7 +323,7 @@ export default function DashboardPage() {
                 title: "Registrar ingreso",
               })
             }
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--positive-soft)] hover:bg-[var(--positive-hover)] border border-[var(--positive-border)] text-[var(--positive)] text-xs font-semibold transition-colors cursor-pointer"
+            className="ledger-btn-positive inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs cursor-pointer"
           >
             <ArrowUpRight className="w-3.5 h-3.5" />
             Ingreso

@@ -1427,7 +1427,7 @@ export function LandingExperience() {
               <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col items-start lg:items-end gap-3">
                 <Link
                   href="/login?mode=signup"
-                  className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-[#FAF9F6] hover:bg-[#EBEDE9] text-[#144937] text-sm font-semibold transition-colors"
+                  className="ledger-btn-inverse inline-flex items-center justify-center px-6 py-3 rounded-lg text-sm"
                 >
                   Crear mi cuenta
                 </Link>
